@@ -593,8 +593,15 @@ enum LastPlaybackStreamStore {
             return remoteStreamTTL
         }
         let hours = store.object(forKey: SettingsKey.reuseLastLinkCacheHours) as? Int ?? 24
+        // -1 is the opt-in "Until source fails" setting. The player's
+        // existing failover evicts broken links and resolves another source.
+        if hours == -1 { return .infinity }
         guard hours > 0 else { return remoteStreamTTL }
-        return TimeInterval(hours * 3600)
+        return TimeInterval(hours) * 3600
+    }
+
+    static func keepsLinkUntilFailure(profileId: String? = nil) -> Bool {
+        effectiveRemoteStreamTTL(profileId: profileId) == .infinity
     }
 
     private struct Record: Codable {
