@@ -91,6 +91,22 @@ final class ReuseLastLinkTests: XCTestCase {
 
     // MARK: - LastPlaybackStreamStore Dynamic TTL
 
+    func testUntilSourceFailsKeepsOldLinkAndExplicitRemovalClearsIt() {
+        testStore.set(true, forKey: SettingsKey.reuseLastLink)
+        testStore.set(-1, forKey: SettingsKey.reuseLastLinkCacheHours)
+        XCTAssertTrue(LastPlaybackStreamStore.keepsLinkUntilFailure(profileId: testProfileID))
+        let id = "tt-unlimited-link-test"
+        let date = Date(timeIntervalSince1970: 1000)
+        LastPlaybackStreamStore.save(metaId: id, url: "https://example.com/movie.mp4",
+                                     season: nil, episode: nil, profileId: testProfileID, savedAt: date)
+        XCTAssertNotNil(LastPlaybackStreamStore.load(metaId: id, season: nil, episode: nil,
+                                                     profileId: testProfileID, now: date.addingTimeInterval(365 * 86400)))
+        LastPlaybackStreamStore.remove(metaId: id, profileId: testProfileID)
+        XCTAssertNil(LastPlaybackStreamStore.load(metaId: id, season: nil, episode: nil,
+                                                  profileId: testProfileID))
+    }
+
+
     func testEffectiveTTLWhenReuseDisabledUsesDefaultTwoHours() {
         testStore.set(false, forKey: SettingsKey.reuseLastLink)
         let ttl = LastPlaybackStreamStore.effectiveRemoteStreamTTL(profileId: testProfileID)
