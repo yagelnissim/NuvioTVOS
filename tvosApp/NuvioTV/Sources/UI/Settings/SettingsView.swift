@@ -14090,7 +14090,7 @@ private struct PlaybackSettingsView: View {
     private let cacheModes = ["Auto", "Conservative", "Medium", "Large", "Max", "Ultra"]
     private let assModes = ["Off", "Strip", "Scale", "Force"]
     private let streamSortModes = StreamSortOption.allCases.filter { $0 != .recommended }.map(\.rawValue)
-    private let lastLinkCacheOptions = ["1 Hour", "6 Hours", "12 Hours", "1 Day", "2 Days", "3 Days", "7 Days"]
+    private let lastLinkCacheOptions = ["Until Source Fails", "1 Hour", "6 Hours", "12 Hours", "1 Day", "2 Days", "3 Days", "7 Days"]
 
     private enum SeekrKeyCheck {
         case unchecked, checking, valid, invalid, unreachable
@@ -14160,6 +14160,7 @@ private struct PlaybackSettingsView: View {
 
     private func lastLinkCacheLabel(for hours: Int) -> String {
         switch hours {
+        case -1: return "Until Source Fails"
         case 1: return "1 Hour"
         case 6: return "6 Hours"
         case 12: return "12 Hours"
@@ -14178,6 +14179,7 @@ private struct PlaybackSettingsView: View {
 
     private func lastLinkCacheHours(from label: String) -> Int {
         switch label.trimmingCharacters(in: .whitespaces).lowercased() {
+        case "until source fails": return -1
         case "1 hour", "1 hr": return 1
         case "6 hours", "6 hrs": return 6
         case "12 hours", "12 hrs": return 12
