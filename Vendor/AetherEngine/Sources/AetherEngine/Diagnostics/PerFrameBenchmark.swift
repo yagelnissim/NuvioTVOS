@@ -273,7 +273,10 @@ struct PerFrameBenchmark {
             if let times = try? stage.process(frame) { steps.append(times) } else { failures += 1 }
         }
         func median(_ key: KeyPath<FrameUpscaler.StageTimes, Double>) -> Double {
-            let sorted = steps.map { $0[keyPath: key] }.sorted()
+            var sorted: [Double] = []
+            sorted.reserveCapacity(steps.count)
+            for step in steps { sorted.append(step[keyPath: key]) }
+            sorted.sort()
             return sorted.isEmpty ? 0 : sorted[sorted.count / 2] * 1000
         }
         var note = Self.describe(stage.plan)
