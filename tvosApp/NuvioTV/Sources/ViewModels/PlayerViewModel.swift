@@ -9909,7 +9909,8 @@ class PlayerViewModel: ObservableObject {
         #if DEBUG
         print("[ContinueWatching][Player] completesPlayback=\(completesPlayback) (ep=\(epString))")
         #endif
-        if !completesPlayback && !usesWatchPartySharedSource {
+        let keepLastLink = LastPlaybackStreamStore.keepsLinkUntilFailure(profileId: WatchedStore.activeProfileId)
+        if (!completesPlayback || keepLastLink) && !usesWatchPartySharedSource {
             LastPlaybackStreamStore.save(
                 metaId: activeMeta.id,
                 url: activeStreamURL,
@@ -9920,7 +9921,7 @@ class PlayerViewModel: ObservableObject {
                 meta: activeMeta,
                 profileId: WatchedStore.activeProfileId
             )
-        } else if completesPlayback {
+        } else if completesPlayback && !keepLastLink {
             LastPlaybackStreamStore.remove(
                 metaId: activeMeta.id,
                 season: season,
