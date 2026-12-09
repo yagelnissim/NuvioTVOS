@@ -577,11 +577,21 @@ private struct AppLocaleViewModifier: ViewModifier {
     }
 
     private func layoutDirection(for language: AppLanguage) -> LayoutDirection {
+        // The tvOS home/sidebar focus engine uses physical left/right edges
+        // and absolute scroll offsets. Mirroring that geometry breaks remote
+        // navigation in Hebrew. Keep navigation geometry LTR while the
+        // Hebrew locale and Unicode bidirectional text remain unchanged.
         switch language {
-        case .arabic, .hebrew:
+        case .hebrew:
+            return .leftToRight
+        case .arabic:
             return .rightToLeft
         case .system:
-            return Locale.Language(identifier: Locale.preferredLanguages.first ?? "en").characterDirection == .rightToLeft
+            let preferred = Locale.preferredLanguages.first ?? "en"
+            let code = preferred.replacingOccurrences(of: "_", with: "-")
+                .split(separator: "-").first?.lowercased()
+            if code == "he" || code == "iw" { return .leftToRight }
+            return Locale.Language(identifier: preferred).characterDirection == .rightToLeft
                 ? .rightToLeft
                 : .leftToRight
         default:
