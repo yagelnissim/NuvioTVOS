@@ -1,0 +1,32 @@
+name: Yagel tvOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [yagel-hebrew-source]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Inspect Xcode
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+      - name: Install Tuist
+        run: brew install tuist
+      - name: Build unsigned tvOS IPA
+        run: bash scripts/build-ipa.sh
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: NuvioTV-3.5.7-Yagel-unsigned
+          path: build-ipa/NuvioTV-unsigned.ipa
+          if-no-files-found: error
