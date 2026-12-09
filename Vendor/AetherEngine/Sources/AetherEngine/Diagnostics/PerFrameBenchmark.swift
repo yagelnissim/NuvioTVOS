@@ -380,10 +380,16 @@ struct PerFrameBenchmark {
         rbsp.removeAll()
         let nals: [[UInt8]] = [[35 << 1, 1, 0x50], sei]
             + (0 ..< 4).map { i in [19 << 1, 1] + (0 ..< sliceBytes / 4).map { UInt8(0x11 &+ UInt8(truncatingIfNeeded: $0 &* 7 &+ i)) | 1 } }
-        return nals.flatMap { nal in
-            [UInt8(nal.count >> 24 & 0xFF), UInt8(nal.count >> 16 & 0xFF), UInt8(nal.count >> 8 & 0xFF),
-             UInt8(nal.count & 0xFF)] + nal
+        var packet: [UInt8] = []
+        for nal in nals {
+            let count = nal.count
+            packet.append(UInt8(truncatingIfNeeded: count >> 24))
+            packet.append(UInt8(truncatingIfNeeded: count >> 16))
+            packet.append(UInt8(truncatingIfNeeded: count >> 8))
+            packet.append(UInt8(truncatingIfNeeded: count))
+            packet.append(contentsOf: nal)
         }
+        return packet
     }
 
     private static func deviceName() -> String {
