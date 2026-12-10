@@ -9867,45 +9867,10 @@ class PlayerViewModel: ObservableObject {
             ContinueWatchingDismissStore.clear(contentId: activeMeta.id)
         }
 
-        if shouldSaveNextUpProgress(at: progressTime), let nextEpisode {
-            #if DEBUG
-            print("[ContinueWatching][Player] shouldSaveNextUpProgress triggered for nextEpisode: S\(nextEpisode.season)E\(nextEpisode.episode)")
-            #endif
-            markWatchedIfNeeded()
-            LastPlaybackStreamStore.remove(
-                metaId: activeMeta.id,
-                season: resolvedEpisodeNumbers?.season,
-                episode: resolvedEpisodeNumbers?.episode,
-                meta: activeMeta,
-                profileId: WatchedStore.activeProfileId
-            )
-            if shouldSaveNuvioSyncProgress {
-                // The card is up because this episode reached its ending, so
-                // retire it in the ledger before suggesting the next one.
-                ContinueWatchingStore.markPlaybackCompleted(
-                    meta: activeMeta,
-                    duration: progressTime.duration,
-                    season: resolvedEpisodeNumbers?.season,
-                    episode: resolvedEpisodeNumbers?.episode
-                )
-                ContinueWatchingStore.saveUpNext(
-                    meta: activeMeta,
-                    duration: progressTime.duration,
-                    season: nextEpisode.season,
-                    episode: nextEpisode.episode,
-                    released: nextEpisode.released,
-                    seedSeason: resolvedEpisodeNumbers?.season
-                )
-            }
-            lastSavedProgressPosition = progressTime.current
-            lastProgressSave = Date()
-            NuvioSyncManager.current?.flushPendingPushes()
-            return
-        }
-
         let season = resolvedEpisodeNumbers?.season
         let episode = resolvedEpisodeNumbers?.episode
-        let completesPlayback = shouldMarkAsWatched(at: progressTime)
+        let upNextEpisode = shouldSaveNextUpProgress(at: progressTime) ? nextEpisode : nil
+        let completesPlayback = upNextEpisode != nil || shouldMarkAsWatched(at: progressTime)
         #if DEBUG
         print("[ContinueWatching][Player] completesPlayback=\(completesPlayback) (ep=\(epString))")
         #endif
@@ -9930,6 +9895,36 @@ class PlayerViewModel: ObservableObject {
                 profileId: WatchedStore.activeProfileId
             )
         }
+
+        if let nextEpisode = upNextEpisode {
+            #if DEBUG
+            print("[ContinueWatching][Player] shouldSaveNextUpProgress triggered for nextEpisode: S\(nextEpisode.season)E\(nextEpisode.episode)")
+            #endif
+            markWatchedIfNeeded()
+            if shouldSaveNuvioSyncProgress {
+                // The card is up because this episode reached its ending, so
+                // retire it in the ledger before suggesting the next one.
+                ContinueWatchingStore.markPlaybackCompleted(
+                    meta: activeMeta,
+                    duration: progressTime.duration,
+                    season: resolvedEpisodeNumbers?.season,
+                    episode: resolvedEpisodeNumbers?.episode
+                )
+                ContinueWatchingStore.saveUpNext(
+                    meta: activeMeta,
+                    duration: progressTime.duration,
+                    season: nextEpisode.season,
+                    episode: nextEpisode.episode,
+                    released: nextEpisode.released,
+                    seedSeason: resolvedEpisodeNumbers?.season
+                )
+            }
+            lastSavedProgressPosition = progressTime.current
+            lastProgressSave = Date()
+            NuvioSyncManager.current?.flushPendingPushes()
+            return
+        }
+
         if shouldSaveNuvioSyncProgress {
             if completesPlayback {
                 // Record completion, not the raw position. An ending marker fires
