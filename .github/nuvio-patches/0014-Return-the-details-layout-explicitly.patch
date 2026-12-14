@@ -1,0 +1,22 @@
+From 1d2c20145a5bc15d91e73d2100a1f21d3be7deb1 Mon Sep 17 00:00:00 2001
+From: Nuvio Release Automation <actions@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 18:28:05 +0200
+Subject: [PATCH] Return the details layout explicitly
+
+---
+ tvosApp/NuvioTV/Sources/UI/Details/DetailsScreen.swift | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tvosApp/NuvioTV/Sources/UI/Details/DetailsScreen.swift b/tvosApp/NuvioTV/Sources/UI/Details/DetailsScreen.swift
+index d9ba0327..a199e531 100644
+--- a/tvosApp/NuvioTV/Sources/UI/Details/DetailsScreen.swift
++++ b/tvosApp/NuvioTV/Sources/UI/Details/DetailsScreen.swift
+@@ -6082,7 +6082,7 @@ struct TvDetailsContent: View {
+         let playTarget = episodePresentation.playTarget
+         let detailsPosterURL = detailsShowPoster ? posterURLString(for: meta) : nil
+ 
+-        GeometryReader { proxy in
++        return GeometryReader { proxy in
+             let showsDetailsPoster = detailsPosterURL != nil && proxy.size.width >= 1280
+             ZStack(alignment: .topLeading) {
+                 backdropView(for: meta)
