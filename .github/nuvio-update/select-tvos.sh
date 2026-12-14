@@ -33,7 +33,8 @@ runtime_devices = [
     if device["name"].startswith("Apple TV")
 ]
 if not runtime_devices:
-    sys.exit(f"No available Apple TV simulator for tvOS {sys.argv[1] or 'any installed version'}")
+    requested = sys.argv[1] or "any installed version"
+    sys.exit(f"No available Apple TV simulator for tvOS {requested}")
 _, selected = max(runtime_devices, key=lambda pair: (pair[0], "4K" in pair[1]["name"], pair[1]["state"] == "Booted"))
 print(selected["udid"])
 ' "$TVOS_RUNTIME")
