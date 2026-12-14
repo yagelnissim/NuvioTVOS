@@ -2,10 +2,24 @@
 set -euo pipefail
 
 # Keep releases in version order. A retried older build must not become Latest.
+missing=0
 while IFS=$'\t' read -r tag upstream version; do
-  grep -Fxq "Test and build $version" "$1" || continue
-  dir="artifacts/release-$version"
-  [[ -d "$dir" ]] || continue
+  dir=
+  winning_lane=
+  for lane in macos26 macos15 xcode27 macmini; do
+    attempt=$(awk -F '\t' -v job="Test and build $version ($lane)" \
+      '$1 == job && $2 ~ /^[0-9]+$/ {print $2}' "$1" | sort -rn | head -1)
+    if [[ -n "$attempt" && -d "artifacts/release-$version-$lane-$attempt" ]]; then
+      dir="artifacts/release-$version-$lane-$attempt"
+      winning_lane=$lane
+      break
+    fi
+  done
+  if [[ -z "$dir" ]]; then
+    echo "::error::No runner produced a tested IPA for NuvioTVOS $version"
+    missing=1
+    continue
+  fi
   asset="NuvioTV-$version-unsigned-release.ipa"
   (cd "$dir" && sha256sum -c "$asset.sha256")
   python3 .github/nuvio-update/verify-ipa.py "$dir/$asset" "$version"
@@ -30,6 +44,7 @@ while IFS=$'\t' read -r tag upstream version; do
   notes="Upstream: https://github.com/bobsupra/NuvioTVOS/releases/tag/$upstream
 Upstream commit: $upstream_sha
 Patch stack and workflow: $GITHUB_SHA
+Successful runner: $winning_lane
 Checks: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
 
 Unsigned tvOS IPA. TVSign signs it using your Apple account and existing app identity."
@@ -42,3 +57,4 @@ Unsigned tvOS IPA. TVSign signs it using your Apple account and existing app ide
   gh release edit "$tag" --title "NuvioTVOS $version" --notes "$notes" \
     --draft=false --latest="$mark_latest" --prerelease="$historical"
 done < <(jq -r '.include[] | [.tag, .source_tag, .version] | @tsv' <<< "$RELEASE_MATRIX")
+exit "$missing"

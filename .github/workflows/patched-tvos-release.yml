@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '23 * * * *'
   workflow_dispatch:
+    inputs:
+      use_mac_mini:
+        description: Use the dedicated self-hosted Mac mini for this run
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -26,6 +31,7 @@ jobs:
     outputs:
       pending: ${{ steps.versions.outputs.pending }}
       matrix: ${{ steps.versions.outputs.matrix }}
+      build_matrix: ${{ steps.versions.outputs.build_matrix }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,40 +41,45 @@ jobs:
         id: versions
         env:
           GH_TOKEN: ${{ github.token }}
+          USE_MAC_MINI: ${{ inputs.use_mac_mini || false }}
         run: |
           gh api --paginate --slurp 'repos/bobsupra/NuvioTVOS/releases?per_page=100' > "$RUNNER_TEMP/upstream.json"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/local.json"
-          python3 .github/nuvio-update/discover.py "$RUNNER_TEMP/upstream.json" "$RUNNER_TEMP/local.json" "$GITHUB_OUTPUT"
+          python3 .github/nuvio-update/discover.py "$RUNNER_TEMP/upstream.json" "$RUNNER_TEMP/local.json" "$GITHUB_OUTPUT" "$USE_MAC_MINI"
 
   build:
     needs: discover
     if: needs.discover.outputs.pending == 'true'
     strategy:
       fail-fast: false
-      max-parallel: 2
-      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
-    name: Test and build ${{ matrix.version }}
-    runs-on: macos-26
+      max-parallel: 3
+      matrix: ${{ fromJSON(needs.discover.outputs.build_matrix) }}
+    name: Test and build ${{ matrix.version }} (${{ matrix.lane }})
+    runs-on: ${{ matrix.labels }}
+    continue-on-error: true
     timeout-minutes: 100
     env:
       UPSTREAM_TAG: ${{ matrix.source_tag }}
       VERSION: ${{ matrix.version }}
+      XCODE_DEVELOPER_DIR: ${{ matrix.xcode }}
+      TVOS_RUNTIME: ${{ matrix.runtime }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           sparse-checkout: .github
-          path: automation
+      - name: Select Xcode and the Apple TV simulator
+        run: bash .github/nuvio-update/select-tvos.sh
       - name: Merge upstream release and apply patches
         run: |
           git init source
           git -C source fetch --no-tags --depth=1 https://github.com/bobsupra/NuvioTVOS.git "refs/tags/$UPSTREAM_TAG"
           git -C source switch --detach FETCH_HEAD
-          git -C source rev-parse HEAD > "$RUNNER_TEMP/upstream-commit"
+          git -C source rev-parse HEAD > "$NUVIO_BUILD_ROOT/upstream-commit"
           # The original patch commits supply the base blobs for three-way merges.
           git -C source fetch --no-tags --depth=10 "https://github.com/$GITHUB_REPOSITORY.git" \
             c73be8a4abcf3e3e8170705869f144a3deb7c573:refs/nuvio/patch-base
-          for patch in "$GITHUB_WORKSPACE"/automation/.github/nuvio-patches/*.patch; do
+          for patch in "$GITHUB_WORKSPACE"/.github/nuvio-patches/*.patch; do
             if git -C source apply --reverse --check "$patch" 2>/dev/null; then
               echo "Already present: $(basename "$patch")"
               continue
@@ -77,11 +88,6 @@ jobs:
               -c user.email='actions@users.noreply.github.com' am --3way "$patch"
           done
           git -C source submodule update --init --recursive
-      - name: Select Xcode and inspect tvOS SDKs
-        run: |
-          xcodebuild -version
-          xcodebuild -showsdks
-          xcrun simctl list devices available
       - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db
         with:
           working_directory: source
@@ -93,10 +99,9 @@ jobs:
         run: tuist generate --path tvosApp --no-open
       - name: Run tvOS unit tests
         working-directory: source
-        env:
-          NUVIO_TEST_ARTIFACTS: ${{ runner.temp }}/nuvio-unit
-          NUVIO_DERIVED_DATA: ${{ runner.temp }}/nuvio-tests-dd
         run: |
+          export NUVIO_TEST_ARTIFACTS="$NUVIO_BUILD_ROOT/nuvio-unit"
+          export NUVIO_DERIVED_DATA="$NUVIO_BUILD_ROOT/nuvio-tests-dd"
           bash scripts/test-tvos.sh
           xcrun xcresulttool get test-results summary --format json \
             --path "$NUVIO_TEST_ARTIFACTS/Tests.xcresult" |
@@ -104,60 +109,55 @@ jobs:
       - name: Verify Hebrew navigation on the Apple TV simulator
         working-directory: source
         run: |
-          destination=$(xcrun simctl list devices available --json | python3 -c '
-          import json, sys
-          devices = json.load(sys.stdin)["devices"]
-          print(next(d["udid"] for runtime in reversed(list(devices)) if ".tvOS-" in runtime for d in devices[runtime]))')
           xcodebuild test -workspace tvosApp/NuvioTV.xcworkspace -scheme NuvioTV-UI \
-            -destination "platform=tvOS Simulator,id=$destination" \
-            -derivedDataPath "$RUNNER_TEMP/nuvio-tests-dd" \
+            -destination "$NUVIO_TEST_DESTINATION" \
+            -derivedDataPath "$NUVIO_BUILD_ROOT/nuvio-tests-dd" \
             -parallel-testing-enabled NO -collect-test-diagnostics never \
-            -resultBundlePath "$RUNNER_TEMP/HebrewNavigation.xcresult" \
+            -resultBundlePath "$NUVIO_BUILD_ROOT/HebrewNavigation.xcresult" \
             -only-testing:NuvioTVUITests/HebrewNavigationUITests \
             CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES -quiet
           xcrun xcresulttool get test-results summary --format json \
-            --path "$RUNNER_TEMP/HebrewNavigation.xcresult" |
+            --path "$NUVIO_BUILD_ROOT/HebrewNavigation.xcresult" |
             jq -e '.result == "Passed" and .passedTests >= 3 and .failedTests == 0 and .skippedTests == 0'
       - name: Upload test results
-        if: always()
+        if: always() && env.NUVIO_BUILD_ROOT != ''
         uses: actions/upload-artifact@v4
         with:
-          name: tvos-tests-${{ matrix.version }}
+          name: tvos-tests-${{ matrix.version }}-${{ matrix.lane }}-${{ github.run_attempt }}
           path: |
-            ${{ runner.temp }}/nuvio-unit
-            ${{ runner.temp }}/HebrewNavigation.xcresult
+            ${{ env.NUVIO_BUILD_ROOT }}/nuvio-unit
+            ${{ env.NUVIO_BUILD_ROOT }}/HebrewNavigation.xcresult
           if-no-files-found: ignore
       - name: Build and verify the unsigned IPA
         working-directory: source
-        env:
-          NUVIO_IPA_OUTPUT_DIR: ${{ runner.temp }}/nuvio-ipa
         run: |
+          export NUVIO_IPA_OUTPUT_DIR="$NUVIO_BUILD_ROOT/nuvio-ipa"
           bash scripts/build-ipa.sh
           for bundle in "$NUVIO_IPA_OUTPUT_DIR/Payload/NuvioTV.app" \
               "$NUVIO_IPA_OUTPUT_DIR/Payload/NuvioTV.app/PlugIns/TopShelf.appex"; do
-            codesign -d --xml --entitlements - "$bundle" > "$RUNNER_TEMP/ipa-entitlements.plist"
+            codesign -d --xml --entitlements - "$bundle" > "$NUVIO_BUILD_ROOT/ipa-entitlements.plist"
             group=$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' \
-              "$RUNNER_TEMP/ipa-entitlements.plist")
+              "$NUVIO_BUILD_ROOT/ipa-entitlements.plist")
             test "$group" = group.com.pyksel.nuviotvos
           done
-          package="$RUNNER_TEMP/release"
+          package="$NUVIO_BUILD_ROOT/release"
           mkdir "$package"
           filename="NuvioTV-$VERSION-unsigned-release.ipa"
           cp "$NUVIO_IPA_OUTPUT_DIR/$filename" "$package/"
-          python3 ../automation/.github/nuvio-update/verify-ipa.py "$package/$filename" "$VERSION"
-          cp "$RUNNER_TEMP/upstream-commit" "$package/"
+          python3 ../.github/nuvio-update/verify-ipa.py "$package/$filename" "$VERSION"
+          cp "$NUVIO_BUILD_ROOT/upstream-commit" "$package/"
           (cd "$package" && shasum -a 256 "$filename" > "$filename.sha256")
       - uses: actions/upload-artifact@v4
         with:
-          name: release-${{ matrix.version }}
-          path: ${{ runner.temp }}/release
+          name: release-${{ matrix.version }}-${{ matrix.lane }}-${{ github.run_attempt }}
+          path: ${{ env.NUVIO_BUILD_ROOT }}/release
           if-no-files-found: error
 
   publish:
     needs: [discover, build]
     # The artifact is uploaded only after the matching version passes its tests.
     # If a different matrix job failed, publish only artifacts from successful jobs.
-    if: ${{ !cancelled() && needs.discover.outputs.pending == 'true' && (needs.build.result == 'success' || needs.build.result == 'failure') }}
+    if: ${{ always() && needs.discover.result == 'success' && needs.discover.outputs.pending == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -177,8 +177,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_MATRIX: ${{ needs.discover.outputs.matrix }}
         run: |
-          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" \
-            --jq '.jobs[] | select(.conclusion == "success") | .name' > "$RUNNER_TEMP/successful-jobs"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "success") | [.name, .run_attempt] | @tsv' > "$RUNNER_TEMP/successful-jobs"
           bash .github/nuvio-update/publish.sh "$RUNNER_TEMP/successful-jobs"
 
   keep-schedule-enabled:
