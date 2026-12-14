@@ -1,0 +1,22 @@
+From e06215f423483af7ee1d136e2f9d45b37c578317 Mon Sep 17 00:00:00 2001
+From: Nuvio Release Automation <actions@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 16:24:42 +0200
+Subject: [PATCH] Qualify the CS3 title similarity method for Swift compilation
+
+---
+ tvosApp/NuvioTV/Sources/Core/CS3/CS3Streams.swift | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tvosApp/NuvioTV/Sources/Core/CS3/CS3Streams.swift b/tvosApp/NuvioTV/Sources/Core/CS3/CS3Streams.swift
+index 45e3036c..0bece30c 100644
+--- a/tvosApp/NuvioTV/Sources/Core/CS3/CS3Streams.swift
++++ b/tvosApp/NuvioTV/Sources/Core/CS3/CS3Streams.swift
+@@ -514,7 +514,7 @@ enum CS3Streams {
+                     name = marker.base
+                 }
+             }
+-            let similarity = titles.map { similarity(name, $0) }.max() ?? 0
++            let similarity = titles.map { Self.similarity(name, $0) }.max() ?? 0
+             let exact = similarity >= 0.95
+             let type = item.type?.lowercased()
+             if let type, !exact {
