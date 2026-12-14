@@ -30,6 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          sparse-checkout: .github
       - name: Find unpublished upstream versions
         id: versions
         env:
@@ -56,6 +57,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          sparse-checkout: .github
           path: automation
       - name: Merge upstream release and apply patches
         run: |
@@ -123,6 +125,13 @@ jobs:
           NUVIO_IPA_OUTPUT_DIR: ${{ runner.temp }}/nuvio-ipa
         run: |
           bash scripts/build-ipa.sh
+          for bundle in "$NUVIO_IPA_OUTPUT_DIR/Payload/NuvioTV.app" \
+              "$NUVIO_IPA_OUTPUT_DIR/Payload/NuvioTV.app/PlugIns/TopShelf.appex"; do
+            codesign -d --xml --entitlements - "$bundle" > "$RUNNER_TEMP/ipa-entitlements.plist"
+            group=$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' \
+              "$RUNNER_TEMP/ipa-entitlements.plist")
+            test "$group" = group.com.pyksel.nuviotvos
+          done
           package="$RUNNER_TEMP/release"
           mkdir "$package"
           filename="NuvioTV-$VERSION-unsigned-release.ipa"
@@ -150,6 +159,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          sparse-checkout: .github
       - uses: actions/download-artifact@v4
         with:
           pattern: release-*

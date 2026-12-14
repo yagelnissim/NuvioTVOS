@@ -21,8 +21,10 @@ while IFS=$'\t' read -r tag upstream version; do
   fi
   latest=$(awk -F '\t' '$2 == "false" && $1 ~ /^v[0-9]+\.[0-9]+\.[0-9]+$/ {print $1}' <<< "$releases" | sort -V | tail -1)
   mark_latest=false
+  historical=true
   if [[ $(printf '%s\n' "$tag" "$latest" | sort -V | tail -1) == "$tag" ]]; then
     mark_latest=true
+    historical=false
   fi
 
   notes="Upstream: https://github.com/bobsupra/NuvioTVOS/releases/tag/$upstream
@@ -38,5 +40,5 @@ Unsigned tvOS IPA. TVSign signs it using your Apple account and existing app ide
   fi
   gh release upload "$tag" "$dir/$asset" "$dir/$asset.sha256" --clobber
   gh release edit "$tag" --title "NuvioTVOS $version" --notes "$notes" \
-    --draft=false --latest="$mark_latest"
+    --draft=false --latest="$mark_latest" --prerelease="$historical"
 done < <(jq -r '.include[] | [.tag, .source_tag, .version] | @tsv' <<< "$RELEASE_MATRIX")
