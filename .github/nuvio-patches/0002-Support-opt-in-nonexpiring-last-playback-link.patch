@@ -1,0 +1,30 @@
+From 5b62fce5f8abaa74d1e7b97be90248a31fb9ae37 Mon Sep 17 00:00:00 2001
+From: yagelnissim <78303795+yagelnissim@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 18:13:17 +0200
+Subject: [PATCH 2/6] Support opt-in nonexpiring last playback link
+
+---
+ .../NuvioTV/Sources/Core/Streams/StreamQualityTags.swift | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/tvosApp/NuvioTV/Sources/Core/Streams/StreamQualityTags.swift b/tvosApp/NuvioTV/Sources/Core/Streams/StreamQualityTags.swift
+index bfef3371..2c7974b5 100644
+--- a/tvosApp/NuvioTV/Sources/Core/Streams/StreamQualityTags.swift
++++ b/tvosApp/NuvioTV/Sources/Core/Streams/StreamQualityTags.swift
+@@ -593,8 +593,15 @@ enum LastPlaybackStreamStore {
+             return remoteStreamTTL
+         }
+         let hours = store.object(forKey: SettingsKey.reuseLastLinkCacheHours) as? Int ?? 24
++        // -1 is the opt-in "Until source fails" setting. The player's
++        // existing failover evicts broken links and resolves another source.
++        if hours == -1 { return .infinity }
+         guard hours > 0 else { return remoteStreamTTL }
+-        return TimeInterval(hours * 3600)
++        return TimeInterval(hours) * 3600
++    }
++
++    static func keepsLinkUntilFailure(profileId: String? = nil) -> Bool {
++        effectiveRemoteStreamTTL(profileId: profileId) == .infinity
+     }
+ 
+     private struct Record: Codable {

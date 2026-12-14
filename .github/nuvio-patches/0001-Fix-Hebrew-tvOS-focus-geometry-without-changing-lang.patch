@@ -1,0 +1,37 @@
+From 199318f45ae891607111d33bc5612e0cf50f7506 Mon Sep 17 00:00:00 2001
+From: yagelnissim <78303795+yagelnissim@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 18:12:58 +0200
+Subject: [PATCH 1/6] Fix Hebrew tvOS focus geometry without changing language
+
+---
+ tvosApp/NuvioTV/Sources/Core/AppLanguage.swift | 14 ++++++++++++--
+ 1 file changed, 12 insertions(+), 2 deletions(-)
+
+diff --git a/tvosApp/NuvioTV/Sources/Core/AppLanguage.swift b/tvosApp/NuvioTV/Sources/Core/AppLanguage.swift
+index c5e537b8..d047faee 100644
+--- a/tvosApp/NuvioTV/Sources/Core/AppLanguage.swift
++++ b/tvosApp/NuvioTV/Sources/Core/AppLanguage.swift
+@@ -577,11 +577,21 @@ private struct AppLocaleViewModifier: ViewModifier {
+     }
+ 
+     private func layoutDirection(for language: AppLanguage) -> LayoutDirection {
++        // The tvOS home/sidebar focus engine uses physical left/right edges
++        // and absolute scroll offsets. Mirroring that geometry breaks remote
++        // navigation in Hebrew. Keep navigation geometry LTR while the
++        // Hebrew locale and Unicode bidirectional text remain unchanged.
+         switch language {
+-        case .arabic, .hebrew:
++        case .hebrew:
++            return .leftToRight
++        case .arabic:
+             return .rightToLeft
+         case .system:
+-            return Locale.Language(identifier: Locale.preferredLanguages.first ?? "en").characterDirection == .rightToLeft
++            let preferred = Locale.preferredLanguages.first ?? "en"
++            let code = preferred.replacingOccurrences(of: "_", with: "-")
++                .split(separator: "-").first?.lowercased()
++            if code == "he" || code == "iw" { return .leftToRight }
++            return Locale.Language(identifier: preferred).characterDirection == .rightToLeft
+                 ? .rightToLeft
+                 : .leftToRight
+         default:

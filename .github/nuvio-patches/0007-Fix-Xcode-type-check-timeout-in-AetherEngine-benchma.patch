@@ -1,0 +1,34 @@
+From 5a72803372d29dd6f40ab6808337f9c77351b8a1 Mon Sep 17 00:00:00 2001
+From: yagelnissim <78303795+yagelnissim@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 18:21:25 +0200
+Subject: [PATCH 7/8] Fix Xcode type-check timeout in AetherEngine benchmark
+ packet encoding
+
+---
+ .../AetherEngine/Diagnostics/PerFrameBenchmark.swift | 12 +++++++++---
+ 1 file changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/Vendor/AetherEngine/Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift b/Vendor/AetherEngine/Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift
+index dc16a58e..a521b7f5 100644
+--- a/Vendor/AetherEngine/Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift
++++ b/Vendor/AetherEngine/Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift
+@@ -380,10 +380,16 @@ struct PerFrameBenchmark {
+         rbsp.removeAll()
+         let nals: [[UInt8]] = [[35 << 1, 1, 0x50], sei]
+             + (0 ..< 4).map { i in [19 << 1, 1] + (0 ..< sliceBytes / 4).map { UInt8(0x11 &+ UInt8(truncatingIfNeeded: $0 &* 7 &+ i)) | 1 } }
+-        return nals.flatMap { nal in
+-            [UInt8(nal.count >> 24 & 0xFF), UInt8(nal.count >> 16 & 0xFF), UInt8(nal.count >> 8 & 0xFF),
+-             UInt8(nal.count & 0xFF)] + nal
++        var packet: [UInt8] = []
++        for nal in nals {
++            let count = nal.count
++            packet.append(UInt8(truncatingIfNeeded: count >> 24))
++            packet.append(UInt8(truncatingIfNeeded: count >> 16))
++            packet.append(UInt8(truncatingIfNeeded: count >> 8))
++            packet.append(UInt8(truncatingIfNeeded: count))
++            packet.append(contentsOf: nal)
+         }
++        return packet
+     }
+ 
+     private static func deviceName() -> String {

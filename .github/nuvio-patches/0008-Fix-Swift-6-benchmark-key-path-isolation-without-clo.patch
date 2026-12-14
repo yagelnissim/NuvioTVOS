@@ -1,0 +1,26 @@
+From 56f979d93c2f657cc1c01f73dd0b76f8d1d726b4 Mon Sep 17 00:00:00 2001
+From: yagelnissim <78303795+yagelnissim@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 01:28:41 +0200
+Subject: [PATCH 8/8] Fix Swift 6 benchmark key path isolation without closure
+ capture
+
+---
+ .../Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/Vendor/AetherEngine/Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift b/Vendor/AetherEngine/Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift
+index a521b7f5..fa877860 100644
+--- a/Vendor/AetherEngine/Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift
++++ b/Vendor/AetherEngine/Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift
+@@ -273,7 +273,10 @@ struct PerFrameBenchmark {
+             if let times = try? stage.process(frame) { steps.append(times) } else { failures += 1 }
+         }
+         func median(_ key: KeyPath<FrameUpscaler.StageTimes, Double>) -> Double {
+-            let sorted = steps.map { $0[keyPath: key] }.sorted()
++            var sorted: [Double] = []
++            sorted.reserveCapacity(steps.count)
++            for step in steps { sorted.append(step[keyPath: key]) }
++            sorted.sort()
+             return sorted.isEmpty ? 0 : sorted[sorted.count / 2] * 1000
+         }
+         var note = Self.describe(stage.plan)

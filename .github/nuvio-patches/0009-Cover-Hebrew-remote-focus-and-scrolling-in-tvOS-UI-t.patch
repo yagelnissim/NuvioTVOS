@@ -1,0 +1,145 @@
+From 5508b117084fe95e1110049bf06aa06f55e6d1e4 Mon Sep 17 00:00:00 2001
+From: Nuvio Release Automation <actions@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 16:05:01 +0200
+Subject: [PATCH] Cover Hebrew remote focus and scrolling in tvOS UI tests
+
+---
+ .../HebrewNavigationUITests.swift             | 129 ++++++++++++++++++
+ 1 file changed, 129 insertions(+)
+ create mode 100644 tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift
+
+diff --git a/tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift b/tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift
+new file mode 100644
+index 00000000..3b0f4897
+--- /dev/null
++++ b/tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift
+@@ -0,0 +1,129 @@
++import XCTest
++
++@MainActor
++final class HebrewNavigationUITests: XCTestCase {
++    private let remote = XCUIRemote.shared
++
++    override func setUpWithError() throws {
++        continueAfterFailure = false
++    }
++
++    func testHebrewHomeFocusScrollingAndDetailsReturn() {
++        let app = launchHebrew()
++        let first = focusedPoster(in: app, prefix: "poster-card-movie_top\u{1}")
++        XCTAssertTrue(first.waitForExistence(timeout: 45))
++        let firstID = first.identifier
++        let posters = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "poster-card-"))
++        let visible = posters.allElementsBoundByIndex.filter { $0.isHittable }
++        let startingRow = row(firstID)
++        let startingViewport = app.buttons[firstID].frame
++
++        remote.press(.right)
++        let second = focusedPoster(in: app, prefix: startingRow + "\u{1}", excluding: firstID)
++        XCTAssertTrue(second.waitForExistence(timeout: 8))
++        XCTAssertGreaterThan(second.frame.midX, startingViewport.midX)
++        let secondID = second.identifier
++
++        remote.press(.select)
++        XCTAssertTrue(app.buttons["הפעל"].waitForExistence(timeout: 20), "Details should expose the Hebrew Play action")
++        remote.press(.menu)
++        XCTAssertTrue(waitForFocus(app.buttons[secondID]))
++        remote.press(.left)
++        XCTAssertTrue(waitForFocus(app.buttons[firstID]))
++
++        // Move through enough catalog rows to require the viewport to scroll.
++        let initialIDs = Set(visible.map(\.identifier))
++        var reachedNewRow = false
++        for _ in 0..<10 {
++            remote.press(.down)
++            let current = focusedPoster(in: app, prefix: "poster-card-")
++            if current.waitForExistence(timeout: 2),
++               row(current.identifier) != startingRow,
++               !initialIDs.contains(current.identifier),
++               app.frame.intersects(current.frame) {
++                reachedNewRow = true
++                break
++            }
++        }
++        XCTAssertTrue(reachedNewRow, "Down should focus a card beyond the starting viewport")
++        remote.press(.up)
++        XCTAssertTrue(focusedPoster(in: app, prefix: "poster-card-").waitForExistence(timeout: 8))
++    }
++
++    func testHebrewNetflixSearchRestoresFocus() {
++        verifySearch(style: "Netflix", resultPrefix: "netflix-search-result-grid:")
++    }
++
++    func testHebrewNativeSearchRestoresFocus() {
++        verifySearch(style: "Native", resultPrefix: "native-search-result-")
++    }
++
++    private func verifySearch(style: String, resultPrefix: String) {
++        let app = launchHebrew(searchStyle: style)
++        let home = focusedPoster(in: app, prefix: "poster-card-movie_top\u{1}")
++        XCTAssertTrue(home.waitForExistence(timeout: 45))
++        remote.press(.left)
++        let search = app.buttons["חיפוש"]
++        XCTAssertTrue(search.waitForExistence(timeout: 8))
++        XCTAssertTrue(app.buttons["הגדרות"].exists, "The sidebar should use Hebrew labels")
++        selectTVElement(search, in: app)
++
++        let field = app.searchFields.firstMatch
++        XCTAssertTrue(field.waitForExistence(timeout: 15))
++        if !field.hasFocus {
++            selectTVElement(field, in: app)
++        }
++        XCTAssertTrue(field.hasFocus)
++        field.typeText("Batman")
++
++        let results = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", resultPrefix))
++        let firstResult = results.element(boundBy: 1)
++        XCTAssertTrue(firstResult.waitForExistence(timeout: 35))
++        moveTVFocus(.right, in: app, within: firstResult)
++        let firstID = firstResult.identifier
++        let startX = firstResult.frame.midX
++        let secondResult = results.matching(NSPredicate(
++            format: "hasFocus == true AND identifier != %@", firstID
++        )).firstMatch
++        XCTAssertTrue(secondResult.waitForExistence(timeout: 8))
++        XCTAssertGreaterThan(secondResult.frame.midX, startX)
++        let secondID = secondResult.identifier
++        remote.press(.select)
++        XCTAssertTrue(app.buttons["הפעל"].waitForExistence(timeout: 20))
++        remote.press(.menu)
++        XCTAssertTrue(waitForFocus(app.buttons[secondID]))
++        remote.press(.left)
++        XCTAssertTrue(waitForFocus(app.buttons[firstID]))
++    }
++
++    private func launchHebrew(searchStyle: String = "Native") -> XCUIApplication {
++        let app = XCUIApplication()
++        app.launchArguments = [
++            "-nuvio.auth.skippedLogin", "YES",
++            "-nuvio.tv.settings.appearance.language", "he",
++            "-nuvio.tv.settings.layout.homeLayout", "Modern",
++            "-nuvio.tv.settings.layout.searchStyle", searchStyle,
++            "-releaseUpdatesEnabled", "NO",
++            "-announcementsEnabled", "NO"
++        ]
++        app.launch()
++        return app
++    }
++
++    private func focusedPoster(in app: XCUIApplication, prefix: String, excluding: String = "") -> XCUIElement {
++        app.buttons.matching(NSPredicate(
++            format: "identifier BEGINSWITH %@ AND identifier != %@ AND hasFocus == true",
++            prefix, excluding
++        )).firstMatch
++    }
++
++    private func row(_ identifier: String) -> String {
++        identifier.components(separatedBy: "\u{1}").dropLast().joined(separator: "\u{1}")
++    }
++
++    private func waitForFocus(_ element: XCUIElement) -> Bool {
++        XCTWaiter.wait(for: [XCTNSPredicateExpectation(
++            predicate: NSPredicate(format: "hasFocus == true"), object: element
++        )], timeout: 8) == .completed
++    }
++}
