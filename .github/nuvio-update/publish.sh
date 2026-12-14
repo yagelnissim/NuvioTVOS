@@ -28,8 +28,8 @@ while IFS=$'\t' read -r tag upstream version; do
   fi
 
   notes="Upstream: https://github.com/bobsupra/NuvioTVOS/releases/tag/$upstream
-Upstream commit: `$upstream_sha`
-Patch stack and workflow: `$GITHUB_SHA`
+Upstream commit: $upstream_sha
+Patch stack and workflow: $GITHUB_SHA
 Checks: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
 
 Unsigned tvOS IPA. TVSign signs it using your Apple account and existing app identity."
