@@ -65,6 +65,9 @@ jobs:
           git -C source fetch --no-tags --depth=1 https://github.com/bobsupra/NuvioTVOS.git "refs/tags/$UPSTREAM_TAG"
           git -C source switch --detach FETCH_HEAD
           git -C source rev-parse HEAD > "$RUNNER_TEMP/upstream-commit"
+          # The original patch commits supply the base blobs for three-way merges.
+          git -C source fetch --no-tags --depth=10 "https://github.com/$GITHUB_REPOSITORY.git" \
+            c73be8a4abcf3e3e8170705869f144a3deb7c573:refs/nuvio/patch-base
           git -C source -c user.name='Nuvio Release Automation' \
             -c user.email='actions@users.noreply.github.com' \
             am --3way "$GITHUB_WORKSPACE"/automation/.github/nuvio-patches/*.patch
