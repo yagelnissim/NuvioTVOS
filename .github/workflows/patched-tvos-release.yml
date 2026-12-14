@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: patched-tvos-releases
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   discover:
@@ -68,9 +68,14 @@ jobs:
           # The original patch commits supply the base blobs for three-way merges.
           git -C source fetch --no-tags --depth=10 "https://github.com/$GITHUB_REPOSITORY.git" \
             c73be8a4abcf3e3e8170705869f144a3deb7c573:refs/nuvio/patch-base
-          git -C source -c user.name='Nuvio Release Automation' \
-            -c user.email='actions@users.noreply.github.com' \
-            am --3way "$GITHUB_WORKSPACE"/automation/.github/nuvio-patches/*.patch
+          for patch in "$GITHUB_WORKSPACE"/automation/.github/nuvio-patches/*.patch; do
+            if git -C source apply --reverse --check "$patch" 2>/dev/null; then
+              echo "Already present: $(basename "$patch")"
+              continue
+            fi
+            git -C source -c user.name='Nuvio Release Automation' \
+              -c user.email='actions@users.noreply.github.com' am --3way "$patch"
+          done
           git -C source submodule update --init --recursive
       - name: Select Xcode and inspect tvOS SDKs
         run: |
