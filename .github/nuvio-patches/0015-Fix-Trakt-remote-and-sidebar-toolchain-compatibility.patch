@@ -1,0 +1,103 @@
+From: Nuvio Release Automation <actions@users.noreply.github.com>
+Subject: [PATCH] Fix tvOS compiler compatibility for Trakt and remote controls
+
+Split overloaded Swift expressions and guard the tvOS 27 sidebar API on older compilers.
+
+---
+diff --git a/tvosApp/NuvioTV/Sources/Core/Trakt/TraktAuthService.swift b/tvosApp/NuvioTV/Sources/Core/Trakt/TraktAuthService.swift
+--- a/tvosApp/NuvioTV/Sources/Core/Trakt/TraktAuthService.swift
++++ b/tvosApp/NuvioTV/Sources/Core/Trakt/TraktAuthService.swift
+@@ -4619,7 +4619,13 @@
+     let seasons: [TraktHistoryNotFoundItemDTO]?
+     let episodes: [TraktHistoryNotFoundItemDTO]?
+ 
+-    var total: Int { (movies?.count ?? 0) + (shows?.count ?? 0) + (seasons?.count ?? 0) + (episodes?.count ?? 0) }
++    var total: Int {
++        let movieCount: Int = movies?.count ?? 0
++        let showCount: Int = shows?.count ?? 0
++        let seasonCount: Int = seasons?.count ?? 0
++        let episodeCount: Int = episodes?.count ?? 0
++        return movieCount + showCount + seasonCount + episodeCount
++    }
+ }
+ 
+ private struct TraktHistoryNotFoundItemDTO: Decodable {
+diff --git a/tvosApp/NuvioTV/Sources/Core/Trakt/TraktDetailsService.swift b/tvosApp/NuvioTV/Sources/Core/Trakt/TraktDetailsService.swift
+--- a/tvosApp/NuvioTV/Sources/Core/Trakt/TraktDetailsService.swift
++++ b/tvosApp/NuvioTV/Sources/Core/Trakt/TraktDetailsService.swift
+@@ -258,9 +258,10 @@
+     func toRelatedTitle() -> RelatedTitle? {
+         let name = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+         guard !name.isEmpty else { return nil }
+-        let id = ids?.imdb.flatMap { $0.hasPrefix("tt") ? $0 : nil }
+-            ?? ids?.tmdb.map { "tmdb:\($0)" }
+-            ?? ids?.slug.map { "trakt:\($0)" }
++        let imdbID: String? = ids?.imdb.flatMap { $0.hasPrefix("tt") ? $0 : nil }
++        let tmdbID: String? = ids?.tmdb.map { "tmdb:\($0)" }
++        let slugID: String? = ids?.slug.map { "trakt:\($0)" }
++        let id: String? = imdbID ?? tmdbID ?? slugID
+         guard let id else { return nil }
+         return RelatedTitle(
+             id: id,
+@@ -284,9 +285,10 @@
+     func toRelatedTitle() -> RelatedTitle? {
+         let name = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+         guard !name.isEmpty else { return nil }
+-        let id = ids?.imdb.flatMap { $0.hasPrefix("tt") ? $0 : nil }
+-            ?? ids?.tmdb.map { "tmdb:\($0)" }
+-            ?? ids?.slug.map { "trakt:\($0)" }
++        let imdbID: String? = ids?.imdb.flatMap { $0.hasPrefix("tt") ? $0 : nil }
++        let tmdbID: String? = ids?.tmdb.map { "tmdb:\($0)" }
++        let slugID: String? = ids?.slug.map { "trakt:\($0)" }
++        let id: String? = imdbID ?? tmdbID ?? slugID
+         guard let id else { return nil }
+         return RelatedTitle(
+             id: id,
+diff --git a/tvosApp/NuvioTV/Sources/UI/Player/RemotePadView.swift b/tvosApp/NuvioTV/Sources/UI/Player/RemotePadView.swift
+--- a/tvosApp/NuvioTV/Sources/UI/Player/RemotePadView.swift
++++ b/tvosApp/NuvioTV/Sources/UI/Player/RemotePadView.swift
+@@ -30,7 +30,9 @@
+             CGPoint(x: center.x + p.x * radius, y: center.y - p.y * radius)
+         }
+         func onCircle(_ r: CGFloat, _ angle: Double) -> CGPoint {
+-            CGPoint(x: center.x + r * cos(angle), y: center.y + r * sin(angle))
++            let cosine: Double = cos(angle)
++            let sine: Double = sin(angle)
++            return CGPoint(x: center.x + r * CGFloat(cosine), y: center.y + r * CGFloat(sine))
+         }
+         func circle(_ c: CGPoint, _ r: CGFloat) -> Path {
+             Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
+diff --git a/tvosApp/NuvioTV/Sources/NuvioTVApp.swift b/tvosApp/NuvioTV/Sources/NuvioTVApp.swift
+--- a/tvosApp/NuvioTV/Sources/NuvioTVApp.swift
++++ b/tvosApp/NuvioTV/Sources/NuvioTVApp.swift
+@@ -6646,16 +6646,20 @@
+             standardTabs
+         } else if useNuvioRail {
+             nuvioRailShell
+-        } else if #available(tvOS 27.0, *) {
+-            groupedCollectionTabs
+-                .tabViewSidebarHeader {
+-                    TVSidebarProfileHeader(profile: displayedProfile) {
+-                        guard !isProfileFocusPending else { return }
+-                        if selectedTab == .settings { syncManager.flushPendingPushes() }
+-                        onSwitchProfile()
+-                    }
+-                    .disabled(isProfileFocusPending)
+-                }
++        } else if #available(tvOS 27.0, *) {
++            #if compiler(>=6.4)
++            groupedCollectionTabs
++                .tabViewSidebarHeader {
++                    TVSidebarProfileHeader(profile: displayedProfile) {
++                        guard !isProfileFocusPending else { return }
++                        if selectedTab == .settings { syncManager.flushPendingPushes() }
++                        onSwitchProfile()
++                    }
++                    .disabled(isProfileFocusPending)
++                }
++            #else
++            groupedCollectionTabs
++            #endif
+         } else if #available(tvOS 18.0, *) {
+             groupedCollectionTabs
+         } else {
