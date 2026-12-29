@@ -1,0 +1,129 @@
+name: Nuvio 3.5.8 focused repair validation
+
+on:
+  push:
+    branches: [repair/credential-fixtures-20261229]
+
+permissions:
+  contents: read
+concurrency:
+  group: nuvio-3-5-8-repair-validation
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: macos-26
+    timeout-minutes: 100
+    env:
+      UPSTREAM_TAG: tvos-beta-3.5.8
+      VERSION: 3.5.8
+      XCODE_DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+      TVOS_RUNTIME: '26.5'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - name: Select Xcode and the Apple TV simulator
+        run: bash .github/nuvio-update/select-tvos.sh
+      - name: Merge upstream release and apply patches
+        run: |
+          git init source
+          git -C source fetch --no-tags --depth=1 https://github.com/bobsupra/NuvioTVOS.git "refs/tags/$UPSTREAM_TAG"
+          git -C source switch --detach FETCH_HEAD
+          git -C source rev-parse HEAD > "$NUVIO_BUILD_ROOT/upstream-commit"
+          # The original patch commits supply the base blobs for three-way merges.
+          git -C source fetch --no-tags --depth=10 "https://github.com/$GITHUB_REPOSITORY.git" \
+            c73be8a4abcf3e3e8170705869f144a3deb7c573:refs/nuvio/patch-base
+          for patch in "$GITHUB_WORKSPACE"/.github/nuvio-patches/*.patch; do
+            if git -C source apply --reverse --check "$patch" 2>/dev/null; then
+              echo "Already present: $(basename "$patch")"
+              continue
+            fi
+            git -C source -c user.name='Nuvio Release Automation' \
+              -c user.email='actions@users.noreply.github.com' am --3way "$patch"
+          done
+          git -C source submodule update --init --recursive
+      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db
+        with:
+          working_directory: source
+          version: 2026.12.0
+          install_args: tuist
+          cache: false
+      - name: Generate the tvOS project
+        working-directory: source
+        run: tuist generate --path tvosApp --no-open
+      - name: Focused regression tests
+        working-directory: source
+        run: |
+          export NUVIO_TEST_ARTIFACTS="$NUVIO_BUILD_ROOT/nuvio-focused"
+          export NUVIO_DERIVED_DATA="$NUVIO_BUILD_ROOT/nuvio-tests-dd"
+          bash scripts/test-tvos.sh \
+            -only-testing:NuvioTVTests/DetailsWatchlistQueueOwnershipTests \
+            -only-testing:NuvioTVTests/SelectedLibraryWriteOwnershipTests \
+            -only-testing:NuvioTVTests/LibraryServiceInFlightSwitchTests \
+            -only-testing:NuvioTVTests/TmdbRequestContextTests \
+            -only-testing:NuvioTVTests/TrailerSettingsTests \
+            -only-testing:NuvioTVTests/SettingsSearchIndexTests \
+            -only-testing:NuvioTVTests/ProfileSettingsStoreIdentityTests \
+            -only-testing:NuvioTVTests/AppLanguageTests \
+            -only-testing:NuvioTVTests/ReuseLastLinkTests
+          xcrun xcresulttool get test-results summary --format json \
+            --path "$NUVIO_TEST_ARTIFACTS/Tests.xcresult" |
+            jq -e '.result == "Passed" and .passedTests > 14 and .failedTests == 0 and .skippedTests == 0'
+      - name: Verify Hebrew navigation on the Apple TV simulator
+        working-directory: source
+        run: |
+          xcodebuild test -workspace tvosApp/NuvioTV.xcworkspace -scheme NuvioTV-UI \
+            -destination "$NUVIO_TEST_DESTINATION" \
+            -derivedDataPath "$NUVIO_BUILD_ROOT/nuvio-tests-dd" \
+            -parallel-testing-enabled NO -collect-test-diagnostics never \
+            -resultBundlePath "$NUVIO_BUILD_ROOT/HebrewNavigation.xcresult" \
+            -only-testing:NuvioTVUITests/HebrewNavigationUITests \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES -quiet
+          xcrun xcresulttool get test-results summary --format json \
+            --path "$NUVIO_BUILD_ROOT/HebrewNavigation.xcresult" |
+            jq -e '.result == "Passed" and .passedTests >= 3 and .failedTests == 0 and .skippedTests == 0'
+      - name: Run tvOS unit tests
+        working-directory: source
+        run: |
+          export NUVIO_TEST_ARTIFACTS="$NUVIO_BUILD_ROOT/nuvio-unit"
+          export NUVIO_DERIVED_DATA="$NUVIO_BUILD_ROOT/nuvio-tests-dd"
+          bash scripts/test-tvos.sh
+          xcrun xcresulttool get test-results summary --format json \
+            --path "$NUVIO_TEST_ARTIFACTS/Tests.xcresult" |
+            jq -e '.result == "Passed" and .passedTests > 0 and .failedTests == 0'
+      - name: Upload test results
+        if: always() && env.NUVIO_BUILD_ROOT != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: repair-test-results-${{ github.run_attempt }}
+          path: |
+            ${{ env.NUVIO_BUILD_ROOT }}/nuvio-focused
+            ${{ env.NUVIO_BUILD_ROOT }}/nuvio-unit
+            ${{ env.NUVIO_BUILD_ROOT }}/HebrewNavigation.xcresult
+          if-no-files-found: ignore
+      - name: Build and verify the unsigned IPA
+        working-directory: source
+        run: |
+          export NUVIO_IPA_OUTPUT_DIR="$NUVIO_BUILD_ROOT/nuvio-ipa"
+          bash scripts/build-ipa.sh
+          for bundle in "$NUVIO_IPA_OUTPUT_DIR/Payload/NuvioTV.app" \
+              "$NUVIO_IPA_OUTPUT_DIR/Payload/NuvioTV.app/PlugIns/TopShelf.appex"; do
+            codesign -d --xml --entitlements - "$bundle" > "$NUVIO_BUILD_ROOT/ipa-entitlements.plist"
+            group=$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' \
+              "$NUVIO_BUILD_ROOT/ipa-entitlements.plist")
+            test "$group" = group.com.pyksel.nuviotvos
+          done
+          package="$NUVIO_BUILD_ROOT/release"
+          mkdir "$package"
+          filename="NuvioTV-$VERSION-unsigned-release.ipa"
+          cp "$NUVIO_IPA_OUTPUT_DIR/$filename" "$package/"
+          python3 ../.github/nuvio-update/verify-ipa.py "$package/$filename" "$VERSION"
+          cp "$NUVIO_BUILD_ROOT/upstream-commit" "$package/"
+          (cd "$package" && shasum -a 256 "$filename" > "$filename.sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repair-verified-ipa-${{ github.run_attempt }}
+          path: ${{ env.NUVIO_BUILD_ROOT }}/release
+          if-no-files-found: error
