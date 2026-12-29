@@ -1,0 +1,282 @@
+From 6b798337a5064eb989374c1c5622439adf370830 Mon Sep 17 00:00:00 2001
+From: Nuvio CI Repair <actions@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 21:08:02 +0200
+Subject: [PATCH] Repair provider test fixtures, settings search ordering and
+ Hebrew persistence coverage
+
+---
+ scripts/generate_settings_search_index.py     |  8 +++--
+ .../Resources/SettingsSearchIndex.json        |  2 --
+ .../Sources/UI/Settings/SettingsSearch.swift  |  7 ++--
+ .../DetailsWatchlistQueueOwnershipTests.swift |  7 ++--
+ .../ProfileSettingsStoreIdentityTests.swift   | 36 +++++++++++++++++++
+ .../SettingsSearchIndexTests.swift            |  8 +++--
+ .../TmdbRequestContextTests.swift             | 13 ++++---
+ .../NuvioTVTests/TrailerSettingsTests.swift   | 16 +++++++--
+ 8 files changed, 79 insertions(+), 18 deletions(-)
+
+diff --git a/scripts/generate_settings_search_index.py b/scripts/generate_settings_search_index.py
+index 67afc1e1..85c8f154 100755
+--- a/scripts/generate_settings_search_index.py
++++ b/scripts/generate_settings_search_index.py
+@@ -107,7 +107,7 @@ PAGE_TITLES = {
+ 
+ # Synonyms, abbreviations, and related terms not present in visible row/group text.
+ # Keyed by title localization key (or `titleText` when `title` is None).
+-KEYWORDS: dict[str, list[str]] = {
++KEYWORDS: dict[str | tuple[str, str], list[str]] = {
+     # Live TV / IPTV
+     "nav_live_tv": ["iptv", "livetv", "m3u", "m3u8", "xtream", "stalker", "epg", "xmltv", "tv guide", "live channels"],
+     "iptv_show_home_row": ["iptv", "livetv", "m3u", "m3u8", "xtream", "stalker", "epg", "portal", "vod", "channels"],
+@@ -139,6 +139,8 @@ KEYWORDS: dict[str, list[str]] = {
+     "tvos_settings_details_parental_guide": ["age rating", "content warning", "advisory", "kids"],
+     "tvos_settings_episode_spoilers": ["blur", "unwatched"],
+     # Integrations
++    ("jellyfin_add_server", "jellyfin_group_title"): ["jellyfin", "media server", "self-hosted"],
++    ("jellyfin_add_server", "emby_group_title"): ["emby", "media server", "self-hosted"],
+     "jellyfin_add_server": ["jellyfin", "emby", "media server", "self-hosted"],
+     "smb_group_title": ["samba", "cifs", "network share", "lan"],
+     "smb_add_server": ["smb", "samba", "cifs", "nas", "network share", "lan"],
+@@ -514,7 +516,9 @@ def build(source: str) -> dict:
+             name = EDITORS[editor_of[owner.name]]["name"]
+             entry["editor"] = {"title": name[0], "titleText": name[1]}
+             entry["_opener"] = EDITORS[editor_of[owner.name]]["opener"]
+-        if keywords := KEYWORDS.get(title[0] or title[1]):
++        keyword_key = title[0] or title[1]
++        group_key = group_title[0] if group_title else None
++        if keywords := KEYWORDS.get((keyword_key, group_key), KEYWORDS.get(keyword_key)):
+             entry["keywords"] = keywords
+ 
+         call_text = source[c.args[0]: c.end + 1]
+diff --git a/tvosApp/NuvioTV/Resources/SettingsSearchIndex.json b/tvosApp/NuvioTV/Resources/SettingsSearchIndex.json
+index 0bc24348..a31e0a51 100644
+--- a/tvosApp/NuvioTV/Resources/SettingsSearchIndex.json
++++ b/tvosApp/NuvioTV/Resources/SettingsSearchIndex.json
+@@ -6155,7 +6155,6 @@
+    "groupText": "Jellyfin",
+    "keywords": [
+     "jellyfin",
+-    "emby",
+     "media server",
+     "self-hosted"
+    ],
+@@ -6171,7 +6170,6 @@
+    "group": "emby_group_title",
+    "groupText": "Emby",
+    "keywords": [
+-    "jellyfin",
+     "emby",
+     "media server",
+     "self-hosted"
+diff --git a/tvosApp/NuvioTV/Sources/UI/Settings/SettingsSearch.swift b/tvosApp/NuvioTV/Sources/UI/Settings/SettingsSearch.swift
+index fa15845b..cae95d87 100644
+--- a/tvosApp/NuvioTV/Sources/UI/Settings/SettingsSearch.swift
++++ b/tvosApp/NuvioTV/Sources/UI/Settings/SettingsSearch.swift
+@@ -224,6 +224,7 @@ enum SettingsSearchEngine {
+         let description: [String]
+         let place: [String]
+         let keywords: [String]
++        let isAside: Bool
+ 
+         init(entry: SettingsSearchEntry, path: [String]) {
+             func both(_ key: String?, _ fallback: String?) -> String {
+@@ -236,6 +237,7 @@ enum SettingsSearchEngine {
+             description = SearchText.words(both(entry.subtitle, entry.subtitleText))
+             place = SearchText.words(path.joined(separator: " ") + " " + both(entry.group, entry.groupText))
+             keywords = SearchText.words((entry.keywords ?? []).joined(separator: " "))
++            isAside = entry.kind == .group || entry.kind == .info
+         }
+ 
+         /// The score of a match, or nil when one of the words isn't found.
+@@ -244,9 +246,10 @@ enum SettingsSearchEngine {
+             for (index, word) in words.enumerated() {
+                 var best = 0
+                 if title.first?.hasPrefix(word) == true, index == 0 {
+-                    best = 120
++                    // Actionable settings outrank group or info headings on keyword matches.
++                    best = isAside ? 60 : 120
+                 } else if title.contains(where: { $0.hasPrefix(word) }) {
+-                    best = 100
++                    best = isAside ? 60 : 100
+                 } else if keywords.contains(where: { $0.hasPrefix(word) }) {
+                     best = 60
+                 } else if description.contains(where: { $0.hasPrefix(word) }) {
+diff --git a/tvosApp/NuvioTVTests/DetailsWatchlistQueueOwnershipTests.swift b/tvosApp/NuvioTVTests/DetailsWatchlistQueueOwnershipTests.swift
+index 2fef58eb..ad02fae6 100644
+--- a/tvosApp/NuvioTVTests/DetailsWatchlistQueueOwnershipTests.swift
++++ b/tvosApp/NuvioTVTests/DetailsWatchlistQueueOwnershipTests.swift
+@@ -62,7 +62,7 @@ private final class QueueOwnershipFixture {
+     private let previousSettings = ProfileSettings.activeProfileID
+     private let previousPrimary = ProfileSettings.isPrimaryProfileStore(ProfileSettings.current)
+     private let previousLibrary = LibraryStore.activeProfileId
+-    var store: UserDefaults { ProfileSettings.current }
++    var store: UserDefaults { ProfileSettings.store(for: profile) }
+ 
+     init(_ mode: QueueOwnershipMode) {
+         ProfileSettings.setActiveProfile(profile, isPrimary: false)
+@@ -74,6 +74,7 @@ private final class QueueOwnershipFixture {
+     }
+ 
+     func restore() {
++        XCTAssertTrue(ProviderCredentialStore.set(nil, forKey: SettingsKey.mdbListApiKey, in: store, profileScope: profile))
+         LibraryStore.setActiveProfile(previousLibrary)
+         if let previousSettings {
+             ProfileSettings.setActiveProfile(previousSettings, isPrimary: previousPrimary)
+@@ -120,7 +121,7 @@ private final class QueueOwnershipFixture {
+                                                 store: store, tokenStorage: tokens)
+             }
+         case .mdbAPIKey:
+-            store.set("api-key-\(suffix)", forKey: SettingsKey.mdbListApiKey)
++            XCTAssertTrue(ProviderCredentialStore.set("api-key-\(suffix)", forKey: SettingsKey.mdbListApiKey, in: store, profileScope: profile))
+         }
+         store.set(mode.source.rawValue, forKey: SettingsKey.traktLibrarySourceMode)
+     }
+@@ -135,7 +136,7 @@ private final class QueueOwnershipFixture {
+         case .mdbOAuth:
+             MdbListAuthStore.clearAuth(profileScope: profile, store: store, tokenStorage: tokens)
+         case .mdbAPIKey:
+-            store.removeObject(forKey: SettingsKey.mdbListApiKey)
++            XCTAssertTrue(ProviderCredentialStore.set(nil, forKey: SettingsKey.mdbListApiKey, in: store, profileScope: profile))
+         }
+     }
+ }
+diff --git a/tvosApp/NuvioTVTests/ProfileSettingsStoreIdentityTests.swift b/tvosApp/NuvioTVTests/ProfileSettingsStoreIdentityTests.swift
+index 3971fc93..a4688fe9 100644
+--- a/tvosApp/NuvioTVTests/ProfileSettingsStoreIdentityTests.swift
++++ b/tvosApp/NuvioTVTests/ProfileSettingsStoreIdentityTests.swift
+@@ -24,6 +24,42 @@ final class ProfileSettingsStoreIdentityTests: XCTestCase {
+         XCTAssertTrue(ProfileSettings.store(for: "") === UserDefaults.standard)
+     }
+ 
++    // Exercise the existing-profile activation/migration path using a seeded
++    // persisted profile, rather than just checking values in the same object.
++    func testExistingHebrewProfileKeepsLanguageAndPlaybackPreferencesAfterReactivation() {
++        let id = "hebrew-preservation-\(UUID().uuidString)"
++        let suite = "nuvio.tv.profile.settings.\(id)"
++        let store = ProfileSettings.store(for: id)
++        let previousID = ProfileSettings.activeProfileID
++        let previousWasPrimary = ProfileSettings.isPrimaryProfileStore(ProfileSettings.current)
++        defer {
++            if let previousID {
++                ProfileSettings.setActiveProfile(previousID, isPrimary: previousWasPrimary)
++            } else {
++                ProfileSettings.clearActiveProfile()
++            }
++            store.removePersistentDomain(forName: suite)
++        }
++
++        ProfileSettings.setActiveProfile(id, isPrimary: false)
++        store.set("he", forKey: SettingsKey.language)
++        let subtitles = SubtitleLanguagePreferences.encode(["Hebrew", "English"])
++        store.set(subtitles, forKey: SettingsKey.subtitleLanguages)
++        store.set("Hebrew", forKey: SettingsKey.audioLanguage)
++        store.set(true, forKey: SettingsKey.reuseLastLink)
++        store.set(-1, forKey: SettingsKey.reuseLastLinkCacheHours)
++        ProfileSettings.clearActiveProfile()
++        ProfileSettings.setActiveProfile(id, isPrimary: false)
++
++        let reopened = UserDefaults(suiteName: suite)!
++        XCTAssertEqual(AppLanguage.fromStored(reopened.string(forKey: SettingsKey.language)), .hebrew)
++        XCTAssertEqual(reopened.string(forKey: SettingsKey.subtitleLanguages), subtitles)
++        XCTAssertEqual(reopened.string(forKey: SettingsKey.audioLanguage), "Hebrew")
++        XCTAssertTrue(reopened.bool(forKey: SettingsKey.reuseLastLink))
++        XCTAssertEqual(reopened.integer(forKey: SettingsKey.reuseLastLinkCacheHours), -1)
++        XCTAssertEqual(ProfileSettings.current.string(forKey: SettingsKey.language), "he")
++    }
++
+     func testActivatingExistingSecondaryProfilePreservesWeTrakrSignInMarker() {
+         let id = "wetrakr-secondary-preservation-\(UUID().uuidString)"
+         let store = ProfileSettings.store(for: id)
+diff --git a/tvosApp/NuvioTVTests/SettingsSearchIndexTests.swift b/tvosApp/NuvioTVTests/SettingsSearchIndexTests.swift
+index 4b92d1d6..cf41fdcf 100644
+--- a/tvosApp/NuvioTVTests/SettingsSearchIndexTests.swift
++++ b/tvosApp/NuvioTVTests/SettingsSearchIndexTests.swift
+@@ -114,8 +114,12 @@ final class SettingsSearchIndexTests: XCTestCase {
+         XCTAssertEqual(SettingsSearchEngine.results(for: "speech", in: index).first?.entry.titleText, "Generated Subtitles (English)")
+         XCTAssertEqual(SettingsSearchEngine.results(for: "xray", in: index).first?.entry.titleText, "InSight Sections")
+         XCTAssertEqual(SettingsSearchEngine.results(for: "samba", in: index).first?.entry.titleText, "Add Server")
+-        XCTAssertEqual(SettingsSearchEngine.results(for: "jellyfin", in: index).first?.entry.titleText, "Add Server")
+-        XCTAssertEqual(SettingsSearchEngine.results(for: "emby", in: index).first?.entry.titleText, "Add Server")
++        let jellyfinFirst = SettingsSearchEngine.results(for: "jellyfin", in: index).first?.entry
++        XCTAssertEqual(jellyfinFirst?.titleText, "Add Server")
++        XCTAssertEqual(jellyfinFirst?.groupText, "Jellyfin")
++        let embyFirst = SettingsSearchEngine.results(for: "emby", in: index).first?.entry
++        XCTAssertEqual(embyFirst?.titleText, "Add Server")
++        XCTAssertEqual(embyFirst?.groupText, "Emby")
+         XCTAssertTrue(SettingsSearchEngine.results(for: "cs3", in: index).map(\.entry.titleText).contains("CloudStream Plugins"))
+         XCTAssertTrue(SettingsSearchEngine.results(for: "nzb", in: index).map(\.entry.titleText).contains("Usenet"))
+     }
+diff --git a/tvosApp/NuvioTVTests/TmdbRequestContextTests.swift b/tvosApp/NuvioTVTests/TmdbRequestContextTests.swift
+index 4c48cb50..07113fc6 100644
+--- a/tvosApp/NuvioTVTests/TmdbRequestContextTests.swift
++++ b/tvosApp/NuvioTVTests/TmdbRequestContextTests.swift
+@@ -5,16 +5,19 @@ import XCTest
+ @MainActor
+ final class TmdbRequestContextTests: XCTestCase {
+     func testSettingsRemainCapturedAcrossSuspensionAndDirectResolution() async {
+-        let suiteName = "tmdb-context-\(UUID().uuidString)"
+-        let defaults = UserDefaults(suiteName: suiteName)!
+-        defer { defaults.removePersistentDomain(forName: suiteName) }
+-        defaults.set(" dummy-key-A ", forKey: SettingsKey.tmdbApiKey)
++        let profileID = "tmdb-context-\(UUID().uuidString)"
++        let defaults = ProfileSettings.store(for: profileID)
++        defer {
++            XCTAssertTrue(ProviderCredentialStore.set(nil, forKey: SettingsKey.tmdbApiKey, in: defaults, profileScope: profileID))
++            defaults.removePersistentDomain(forName: "nuvio.tv.profile.settings.\(profileID)")
++        }
++        XCTAssertTrue(ProviderCredentialStore.set(" dummy-key-A ", forKey: SettingsKey.tmdbApiKey, in: defaults, profileScope: profileID))
+         defaults.set(true, forKey: SettingsKey.tmdbEnabled)
+         defaults.set("es_419", forKey: SettingsKey.tmdbLanguage)
+         defaults.set(true, forKey: SettingsKey.tmdbUseArtwork)
+ 
+         await TmdbDetailsService.withRequestContext(defaults: defaults) {
+-            defaults.set("dummy-key-B", forKey: SettingsKey.tmdbApiKey)
++            XCTAssertTrue(ProviderCredentialStore.set("dummy-key-B", forKey: SettingsKey.tmdbApiKey, in: defaults, profileScope: profileID))
+             defaults.set(false, forKey: SettingsKey.tmdbEnabled)
+             defaults.set("fr-FR", forKey: SettingsKey.tmdbLanguage)
+             defaults.set(false, forKey: SettingsKey.tmdbUseArtwork)
+diff --git a/tvosApp/NuvioTVTests/TrailerSettingsTests.swift b/tvosApp/NuvioTVTests/TrailerSettingsTests.swift
+index c5d0a7d6..f7c18230 100644
+--- a/tvosApp/NuvioTVTests/TrailerSettingsTests.swift
++++ b/tvosApp/NuvioTVTests/TrailerSettingsTests.swift
+@@ -300,8 +300,14 @@ final class TrailerSettingsTests: XCTestCase {
+     }
+ 
+     func testTrailerConfigurationIdentityDoesNotExposeRawAPIKey() async {
++        let profileID = "trailer-cache-\(UUID().uuidString)"
++        let testDefaults = ProfileSettings.store(for: profileID)
++        defer {
++            XCTAssertTrue(ProviderCredentialStore.set(nil, forKey: SettingsKey.tmdbApiKey, in: testDefaults, profileScope: profileID))
++            testDefaults.removePersistentDomain(forName: "nuvio.tv.profile.settings.\(profileID)")
++        }
+         let key = "trailer-cache-test-secret"
+-        testDefaults.set(key, forKey: SettingsKey.tmdbApiKey)
++        XCTAssertTrue(ProviderCredentialStore.set(key, forKey: SettingsKey.tmdbApiKey, in: testDefaults, profileScope: profileID))
+         testDefaults.set(true, forKey: SettingsKey.tmdbEnabled)
+         testDefaults.set(true, forKey: SettingsKey.tmdbUseTrailers)
+ 
+@@ -646,6 +652,12 @@ final class TrailerSettingsTests: XCTestCase {
+     }
+ 
+     func testTrailerLanguageResolvesIndependentlyFromDisabledTMDBAndArtworkLanguage() {
++        let profileID = "trailer-language-\(UUID().uuidString)"
++        let testDefaults = ProfileSettings.store(for: profileID)
++        defer {
++            XCTAssertTrue(ProviderCredentialStore.set(nil, forKey: SettingsKey.tmdbApiKey, in: testDefaults, profileScope: profileID))
++            testDefaults.removePersistentDomain(forName: "nuvio.tv.profile.settings.\(profileID)")
++        }
+         // Fresh store on a non-English system/app language with TMDB disabled must stay English.
+         testDefaults.set(false, forKey: SettingsKey.tmdbEnabled)
+         testDefaults.set("nl", forKey: SettingsKey.language)
+@@ -653,7 +665,7 @@ final class TrailerSettingsTests: XCTestCase {
+ 
+         // When TMDB integration is disabled, Auto must default to English rather than letting
+         // App Language or legacy TMDB language force localized YouTube trailers over direct HD sources.
+-        testDefaults.set("tmdb-key", forKey: SettingsKey.tmdbApiKey)
++        XCTAssertTrue(ProviderCredentialStore.set("tmdb-key", forKey: SettingsKey.tmdbApiKey, in: testDefaults, profileScope: profileID))
+         TmdbMetadataLanguage.selectManual("de", in: testDefaults)
+         XCTAssertEqual(TrailerLanguagePreference.resolvedLanguage(in: testDefaults, systemLanguage: "nl-NL"), "en")
+ 
+-- 
+2.54.0 (Apple Git-157)
+
