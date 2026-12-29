@@ -1,0 +1,314 @@
+From 0ea2d0d7e41c3c58dc506b3d20af4bbb88a6a467 Mon Sep 17 00:00:00 2001
+From: Nuvio CI Repair <actions@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 21:59:52 +0200
+Subject: [PATCH] Keep update checks and installs within the patched Nuvio
+ repository
+
+---
+ .../NuvioTV/Resources/AppLanguageCatalog.json |  2 ++
+ .../Announcements/AnnouncementService.swift   |  2 +-
+ .../Core/Updates/AtvloadlyService.swift       | 23 ++++++++++++++-
+ .../Core/Updates/ReleaseUpdateService.swift   |  6 ++--
+ .../AnnouncementServiceTests.swift            | 10 +++++++
+ .../AppNoticeSelectionTests.swift             |  2 +-
+ .../NuvioTVTests/AtvloadlyServiceTests.swift  | 29 ++++++++++++++-----
+ .../ReleaseUpdateServiceTests.swift           | 21 +++++++++++++-
+ 8 files changed, 81 insertions(+), 14 deletions(-)
+
+diff --git a/tvosApp/NuvioTV/Resources/AppLanguageCatalog.json b/tvosApp/NuvioTV/Resources/AppLanguageCatalog.json
+index 8069fc5b..4761f27c 100644
+--- a/tvosApp/NuvioTV/Resources/AppLanguageCatalog.json
++++ b/tvosApp/NuvioTV/Resources/AppLanguageCatalog.json
+@@ -34966,6 +34966,7 @@
+     "atvloadly_status_install_stalled": "atvloadly didn't finish the install. Check atvloadly, then try again.",
+     "atvloadly_status_not_found": "NuvioTV isn't installed through this atvloadly.",
+     "atvloadly_status_not_tracked": "NuvioTV isn't linked to a source in atvloadly. Open More → Track updates there.",
++    "atvloadly_status_wrong_repository": "Set the atvloadly source to yagelnissim/NuvioTVOS to keep your customized version.",
+     "atvloadly_status_refresh": "Refresh",
+     "atvloadly_status_unknown": "Not checked yet",
+     "atvloadly_use": "Use atvloadly",
+@@ -52330,6 +52331,7 @@
+     "atvloadly_status_install_stalled": "atvloadly לא סיים את ההתקנה. בדוק בטעינה ולאחר מכן נסה שוב.",
+     "atvloadly_status_not_found": "NuvioTV אינו מותקן דרך ה-Atvloaded זה.",
+     "atvloadly_status_not_tracked": "NuvioTV אינו מקושר למקור ב-atvloadly. פתח עוד ← עקוב אחר עדכונים שם.",
++    "atvloadly_status_wrong_repository": "הגדר את המקור ב-atvloadly ל-yagelnissim/NuvioTVOS כדי לשמור על הגרסה המותאמת שלך.",
+     "atvloadly_status_refresh": "ריענון",
+     "atvloadly_status_unknown": "עדיין לא נבדק",
+     "atvloadly_use": "השתמש ב-atvloadly",
+diff --git a/tvosApp/NuvioTV/Sources/Core/Announcements/AnnouncementService.swift b/tvosApp/NuvioTV/Sources/Core/Announcements/AnnouncementService.swift
+index e5b01f99..9dce728d 100644
+--- a/tvosApp/NuvioTV/Sources/Core/Announcements/AnnouncementService.swift
++++ b/tvosApp/NuvioTV/Sources/Core/Announcements/AnnouncementService.swift
+@@ -72,7 +72,7 @@ final class AnnouncementService: ObservableObject {
+         self.defaults = defaults
+         self.session = session
+         self.now = now
+-        isEnabled = (defaults.object(forKey: Self.enabledKey) as? Bool) ?? true
++        isEnabled = defaults.object(forKey: Self.enabledKey) == nil || defaults.bool(forKey: Self.enabledKey)
+ 
+         if let cached = Self.validatedCachedFeed(in: defaults) {
+             allAnnouncements = cached
+diff --git a/tvosApp/NuvioTV/Sources/Core/Updates/AtvloadlyService.swift b/tvosApp/NuvioTV/Sources/Core/Updates/AtvloadlyService.swift
+index d3ecad39..1d2d9b3e 100644
+--- a/tvosApp/NuvioTV/Sources/Core/Updates/AtvloadlyService.swift
++++ b/tvosApp/NuvioTV/Sources/Core/Updates/AtvloadlyService.swift
+@@ -83,6 +83,17 @@ struct AtvloadlyAppEntry: Decodable, Equatable, Identifiable, Sendable {
+ 
+     var isTracked: Bool { !source.kind.isEmpty }
+ 
++    /// A matching bundle ID alone is not enough: atvloadly installs from the
++    /// source configured on its server, not the release URL observed by Nuvio.
++    var tracksPatchedRepository: Bool {
++        guard source.kind.lowercased() == "github" else { return false }
++        let repo = source.url.trimmingCharacters(in: .whitespacesAndNewlines)
++            .lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
++        return repo == "yagelnissim/nuviotvos"
++            || repo == "https://github.com/yagelnissim/nuviotvos"
++            || repo == "https://github.com/yagelnissim/nuviotvos.git"
++    }
++
+     /// atvloadly often leaves the device name empty; the end of the UDID still
+     /// tells two Apple TVs apart.
+     var deviceLabel: String {
+@@ -392,6 +403,10 @@ final class AtvloadlyService: ObservableObject {
+             phase = .failed(Self.notTrackedMessage)
+             return
+         }
++        guard entry.tracksPatchedRepository else {
++            phase = .failed(Self.wrongRepositoryMessage)
++            return
++        }
+         if automatic {
+             // Still allowed? The user may have left Home or started playback
+             // while atvloadly answered.
+@@ -603,7 +618,8 @@ final class AtvloadlyService: ObservableObject {
+         guard let entry = selectedEntry else {
+             return L10n.string("atvloadly_status_choose_device", fallback: "atvloadly has NuvioTV for several Apple TVs. Choose this one below.")
+         }
+-        return entry.isTracked ? nil : Self.notTrackedMessage
++        guard entry.isTracked else { return Self.notTrackedMessage }
++        return entry.tracksPatchedRepository ? nil : Self.wrongRepositoryMessage
+     }
+ 
+     /// `tvos-beta-3.4.7` → `3.4.7`; anything else as it is.
+@@ -627,6 +643,11 @@ final class AtvloadlyService: ObservableObject {
+         )
+     }
+ 
++    static var wrongRepositoryMessage: String {
++        L10n.string("atvloadly_status_wrong_repository",
++                    fallback: "Set the atvloadly source to yagelnissim/NuvioTVOS to keep your customized version.")
++    }
++
+     static var failedBuildMessage: String {
+         L10n.string(
+             "atvloadly_status_failed_build",
+diff --git a/tvosApp/NuvioTV/Sources/Core/Updates/ReleaseUpdateService.swift b/tvosApp/NuvioTV/Sources/Core/Updates/ReleaseUpdateService.swift
+index 3c783688..69eac605 100644
+--- a/tvosApp/NuvioTV/Sources/Core/Updates/ReleaseUpdateService.swift
++++ b/tvosApp/NuvioTV/Sources/Core/Updates/ReleaseUpdateService.swift
+@@ -54,7 +54,7 @@ struct ReleaseUpdateMetadata: Codable, Equatable, Identifiable {
+               components.password == nil,
+               components.query == nil,
+               components.fragment == nil,
+-              components.path == "/bobsupra/NuvioTVOS/releases/tag/\(tagName)" else {
++              components.path == "/yagelnissim/NuvioTVOS/releases/tag/\(tagName)" else {
+             return nil
+         }
+         self.tagName = tagName
+@@ -68,7 +68,7 @@ final class ReleaseUpdateService: ObservableObject {
+     static let lastAttemptKey = "releaseUpdatesLastAttempt"
+     static let cachedReleaseKey = "releaseUpdatesCachedRelease"
+     static let skippedTagKey = "releaseUpdatesSkippedTag"
+-    static let latestReleaseEndpoint = URL(string: "https://api.github.com/repos/bobsupra/NuvioTVOS/releases/latest")!
++    static let latestReleaseEndpoint = URL(string: "https://api.github.com/repos/yagelnissim/NuvioTVOS/releases/latest")!
+ 
+     private struct GitHubRelease: Decodable {
+         let tagName: String
+@@ -106,7 +106,7 @@ final class ReleaseUpdateService: ObservableObject {
+         self.session = session
+         self.now = now
+         self.runningVersion = NumericReleaseVersion(tag: runningVersion)
+-        isEnabled = (defaults.object(forKey: Self.enabledKey) as? Bool) ?? true
++        isEnabled = defaults.object(forKey: Self.enabledKey) == nil || defaults.bool(forKey: Self.enabledKey)
+         latestRelease = Self.cachedRelease(in: defaults)
+     }
+ 
+diff --git a/tvosApp/NuvioTVTests/AnnouncementServiceTests.swift b/tvosApp/NuvioTVTests/AnnouncementServiceTests.swift
+index 4e3f7812..10253e88 100644
+--- a/tvosApp/NuvioTVTests/AnnouncementServiceTests.swift
++++ b/tvosApp/NuvioTVTests/AnnouncementServiceTests.swift
+@@ -16,6 +16,16 @@ final class AnnouncementServiceTests: XCTestCase {
+         AnnouncementURLProtocolStub.reset()
+     }
+ 
++    func testAnnouncementChecksDefaultOnAndRespectPersistedOrLaunchArgumentFalse() {
++        XCTAssertTrue(makeService().isEnabled)
++        defaults.set("NO", forKey: AnnouncementService.enabledKey)
++        XCTAssertFalse(makeService().isEnabled)
++        defaults.set(false, forKey: AnnouncementService.enabledKey)
++        XCTAssertFalse(makeService().isEnabled)
++        defaults.set(true, forKey: AnnouncementService.enabledKey)
++        XCTAssertTrue(makeService().isEnabled)
++    }
++
+     override func tearDown() {
+         AnnouncementURLProtocolStub.reset()
+         defaults.removePersistentDomain(forName: suiteName)
+diff --git a/tvosApp/NuvioTVTests/AppNoticeSelectionTests.swift b/tvosApp/NuvioTVTests/AppNoticeSelectionTests.swift
+index 5c3d02e1..7cc59cb9 100644
+--- a/tvosApp/NuvioTVTests/AppNoticeSelectionTests.swift
++++ b/tvosApp/NuvioTVTests/AppNoticeSelectionTests.swift
+@@ -7,7 +7,7 @@ final class AppNoticeSelectionTests: XCTestCase {
+         let tag = "tvos-beta-3.4.7"
+         let release = try XCTUnwrap(ReleaseUpdateMetadata(
+             tagName: tag,
+-            releaseURLString: "https://github.com/bobsupra/NuvioTVOS/releases/tag/\(tag)"
++            releaseURLString: "https://github.com/yagelnissim/NuvioTVOS/releases/tag/\(tag)"
+         ))
+         let announcement = makeAnnouncement(id: tag)
+ 
+diff --git a/tvosApp/NuvioTVTests/AtvloadlyServiceTests.swift b/tvosApp/NuvioTVTests/AtvloadlyServiceTests.swift
+index 451f0f60..3fc950db 100644
+--- a/tvosApp/NuvioTVTests/AtvloadlyServiceTests.swift
++++ b/tvosApp/NuvioTVTests/AtvloadlyServiceTests.swift
+@@ -6,9 +6,12 @@ import XCTest
+ final class AtvloadlyServiceTests: XCTestCase {
+     private var defaults: UserDefaults!
+     private var suiteName: String!
++    private var previousLanguage: AppLanguage = .system
+ 
+     override func setUp() {
+         super.setUp()
++        previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
+         suiteName = "AtvloadlyServiceTests.\(UUID().uuidString)"
+         defaults = UserDefaults(suiteName: suiteName)
+         defaults.removePersistentDomain(forName: suiteName)
+@@ -20,6 +23,7 @@ final class AtvloadlyServiceTests: XCTestCase {
+         defaults.removePersistentDomain(forName: suiteName)
+         defaults = nil
+         suiteName = nil
++        L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag)
+         super.tearDown()
+     }
+ 
+@@ -34,7 +38,7 @@ final class AtvloadlyServiceTests: XCTestCase {
+        "password":"","signing_mode":"apple_id"},
+       {"ID":35,"ipa_name":"Nuvio TV","device":"","device_class":"AppleTV","udid":"00008110-0000000000000001",
+        "account":"someone@example.com","bundle_identifier":"com.pyksel.nuviotvos","version":"3.4.5",
+-       "source":{"kind":"github","url":"bobsupra/NuvioTVOS","prerelease":true,"auto_update":true,"build_id":"111",
++       "source":{"kind":"github","url":"yagelnissim/NuvioTVOS","prerelease":true,"auto_update":true,"build_id":"111",
+                  "version":"tvos-beta-3.4.5","latest_build_id":"222","latest_version":"tvos-beta-3.4.7","failed_build_id":""},
+        "password":"","signing_mode":"apple_id"},
+       {"broken":true}
+@@ -43,12 +47,12 @@ final class AtvloadlyServiceTests: XCTestCase {
+ 
+     private static let release = ReleaseUpdateMetadata(
+         tagName: "tvos-beta-3.4.7",
+-        releaseURLString: "https://github.com/bobsupra/NuvioTVOS/releases/tag/tvos-beta-3.4.7"
++        releaseURLString: "https://github.com/yagelnissim/NuvioTVOS/releases/tag/tvos-beta-3.4.7"
+     )!
+ 
+     private static let nextRelease = ReleaseUpdateMetadata(
+         tagName: "tvos-beta-3.4.8",
+-        releaseURLString: "https://github.com/bobsupra/NuvioTVOS/releases/tag/tvos-beta-3.4.8"
++        releaseURLString: "https://github.com/yagelnissim/NuvioTVOS/releases/tag/tvos-beta-3.4.8"
+     )!
+ 
+     // MARK: - Client
+@@ -72,7 +76,7 @@ final class AtvloadlyServiceTests: XCTestCase {
+         let entry = try XCTUnwrap(upstream.first)
+         XCTAssertEqual(entry.name, "Nuvio TV")
+         XCTAssertTrue(entry.isTracked)
+-        XCTAssertEqual(entry.sourceLabel, "GitHub bobsupra/NuvioTVOS")
++        XCTAssertEqual(entry.sourceLabel, "GitHub yagelnissim/NuvioTVOS")
+         XCTAssertEqual(entry.source.latestVersion, "tvos-beta-3.4.7")
+         XCTAssertEqual(entry.deviceLabel, "Apple TV · …000001")
+ 
+@@ -120,6 +124,17 @@ final class AtvloadlyServiceTests: XCTestCase {
+                        "atvloadly is installing NuvioTV 3.4.7. NuvioTV will close; reopen it in about a minute.")
+     }
+ 
++    func testInstallRejectsUpstreamTrackingEvenForMatchingBundleIdentifier() async {
++        AtvloadlyURLProtocolStub.handler = { request in
++            Self.response(for: request, json: Self.appsJSON.replacingOccurrences(
++                of: "yagelnissim/NuvioTVOS", with: "bobsupra/NuvioTVOS"))
++        }
++        let service = makeService()
++        await service.install(release: Self.release)
++        XCTAssertEqual(service.phase, .failed(AtvloadlyService.wrongRepositoryMessage))
++        XCTAssertEqual(AtvloadlyURLProtocolStub.requests.map { $0.httpMethod }, ["GET"])
++    }
++
+     func testInstallStopsWhenNotLinkedToASource() async {
+         AtvloadlyURLProtocolStub.handler = { request in Self.response(for: request, json: Self.appsJSON) }
+         let service = makeService(bundleIdentifier: "com.pyksel.nuviotvos.nntp")
+@@ -155,14 +170,14 @@ final class AtvloadlyServiceTests: XCTestCase {
+         AtvloadlyURLProtocolStub.handler = { request in Self.response(for: request, json: Self.appsJSON) }
+         let service = makeService()
+         await service.refresh()
+-        XCTAssertEqual(service.statusText, "Nuvio TV 3.4.5 · GitHub bobsupra/NuvioTVOS · 3.4.7 available")
++        XCTAssertEqual(service.statusText, "Nuvio TV 3.4.5 · GitHub yagelnissim/NuvioTVOS · 3.4.7 available")
+ 
+         AtvloadlyURLProtocolStub.handler = { request in
+             Self.response(for: request, json: Self.appsJSON.replacingOccurrences(of: #""latest_build_id":"222""#, with: #""latest_build_id":"""#))
+         }
+         let upToDate = makeService()
+         await upToDate.refresh()
+-        XCTAssertEqual(upToDate.statusText, "Nuvio TV 3.4.5 · GitHub bobsupra/NuvioTVOS")
++        XCTAssertEqual(upToDate.statusText, "Nuvio TV 3.4.5 · GitHub yagelnissim/NuvioTVOS")
+ 
+         let unknownApp = makeService(bundleIdentifier: "com.other.app")
+         await unknownApp.refresh()
+@@ -313,7 +328,7 @@ final class AtvloadlyServiceTests: XCTestCase {
+     func testCheckNowSkipsTheDailyLimit() async {
+         AtvloadlyURLProtocolStub.handler = { request in
+             Self.response(for: request, json: """
+-            {"tag_name":"tvos-beta-3.4.7","html_url":"https://github.com/bobsupra/NuvioTVOS/releases/tag/tvos-beta-3.4.7","prerelease":false,"draft":false}
++            {"tag_name":"tvos-beta-3.4.7","html_url":"https://github.com/yagelnissim/NuvioTVOS/releases/tag/tvos-beta-3.4.7","prerelease":false,"draft":false}
+             """)
+         }
+         let configuration = URLSessionConfiguration.ephemeral
+diff --git a/tvosApp/NuvioTVTests/ReleaseUpdateServiceTests.swift b/tvosApp/NuvioTVTests/ReleaseUpdateServiceTests.swift
+index 8dd349b0..ffd68e78 100644
+--- a/tvosApp/NuvioTVTests/ReleaseUpdateServiceTests.swift
++++ b/tvosApp/NuvioTVTests/ReleaseUpdateServiceTests.swift
+@@ -23,6 +23,25 @@ final class ReleaseUpdateServiceTests: XCTestCase {
+         super.tearDown()
+     }
+ 
++    func testOnlyPatchedRepositoryCanSupplyUpdates() {
++        XCTAssertEqual(ReleaseUpdateService.latestReleaseEndpoint.absoluteString,
++                       "https://api.github.com/repos/yagelnissim/NuvioTVOS/releases/latest")
++        XCTAssertNotNil(ReleaseUpdateMetadata(tagName: "v3.6.1",
++                         releaseURLString: "https://github.com/yagelnissim/NuvioTVOS/releases/tag/v3.6.1"))
++        XCTAssertNil(ReleaseUpdateMetadata(tagName: "v3.6.1",
++                      releaseURLString: "https://github.com/bobsupra/NuvioTVOS/releases/tag/v3.6.1"))
++    }
++
++    func testUpdateChecksDefaultOnAndRespectPersistedOrLaunchArgumentFalse() {
++        XCTAssertTrue(makeService().isEnabled)
++        defaults.set("NO", forKey: ReleaseUpdateService.enabledKey)
++        XCTAssertFalse(makeService().isEnabled)
++        defaults.set(false, forKey: ReleaseUpdateService.enabledKey)
++        XCTAssertFalse(makeService().isEnabled)
++        defaults.set(true, forKey: ReleaseUpdateService.enabledKey)
++        XCTAssertTrue(makeService().isEnabled)
++    }
++
+     func testNumericVersionsRecognizeReleasePrefixesAndCompareComponents() throws {
+         let beta = try XCTUnwrap(NumericReleaseVersion(tag: "tvos-beta-3.4.6"))
+         let tvos = try XCTUnwrap(NumericReleaseVersion(tag: "tvos-3.4.6"))
+@@ -203,7 +222,7 @@ final class ReleaseUpdateServiceTests: XCTestCase {
+         tag: String,
+         url: String? = nil
+     ) -> String {
+-        let releaseURL = url ?? "https://github.com/bobsupra/NuvioTVOS/releases/tag/\(tag)"
++        let releaseURL = url ?? "https://github.com/yagelnissim/NuvioTVOS/releases/tag/\(tag)"
+         return """
+         {"tag_name":"\(tag)","html_url":"\(releaseURL)","prerelease":false,"draft":false}
+         """
+-- 
+2.54.0 (Apple Git-157)
+
