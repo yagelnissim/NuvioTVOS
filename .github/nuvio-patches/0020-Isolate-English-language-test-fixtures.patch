@@ -1,0 +1,288 @@
+From dc22115072e87645082e120dbba02ae12bdfea7e Mon Sep 17 00:00:00 2001
+From: Nuvio repair <nuvio-repair@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 22:13:55 +0200
+Subject: [PATCH] Make upstream English assertions independent of the app
+ language
+
+---
+ tvosApp/NuvioTVTests/AniListTests.swift       |  4 ++
+ .../NuvioTVTests/CalendarHomeTodayTests.swift |  4 ++
+ .../NuvioTVTests/CalendarOptionsTests.swift   |  4 ++
+ .../EpisodeReleaseDateParsingTests.swift      | 16 +++++++
+ .../PlaybackBackendPolicyTests.swift          | 48 +++++++++++++++++++
+ tvosApp/NuvioTVTests/SearchHistoryTests.swift |  8 ++++
+ .../WatchPartyFoundationTests.swift           |  4 ++
+ 7 files changed, 88 insertions(+)
+
+diff --git a/tvosApp/NuvioTVTests/AniListTests.swift b/tvosApp/NuvioTVTests/AniListTests.swift
+index f431107c..2eac5a26 100644
+--- a/tvosApp/NuvioTVTests/AniListTests.swift
++++ b/tvosApp/NuvioTVTests/AniListTests.swift
+@@ -584,6 +584,10 @@ final class AniListTests: XCTestCase {
+     }
+ 
+     func testAniListEpisodesAreLabelledWithoutTheFirstSeason() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         XCTAssertEqual(AniListMetaBuilder.episodeCode(id: "anilist:101:1", season: 1, episode: 1), "E1")
+         XCTAssertEqual(AniListMetaBuilder.episodeCode(id: "anilist:102:5", season: 2, episode: 5), "S2 E5")
+         XCTAssertEqual(AniListMetaBuilder.episodeCode(id: "tt0903747:1:1", season: 1, episode: 1), "S1 E1")
+diff --git a/tvosApp/NuvioTVTests/CalendarHomeTodayTests.swift b/tvosApp/NuvioTVTests/CalendarHomeTodayTests.swift
+index 0821a986..7b192dc5 100644
+--- a/tvosApp/NuvioTVTests/CalendarHomeTodayTests.swift
++++ b/tvosApp/NuvioTVTests/CalendarHomeTodayTests.swift
+@@ -48,6 +48,10 @@ final class CalendarHomeTodayTests: XCTestCase {
+     private let time: (Date) -> String = { _ in "21:00" }
+ 
+     func testOneCardPerTitleInTheCalendarsOrder() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let at = Date(timeIntervalSince1970: 1_792_950_000)
+         let row = CalendarHomeToday.build(
+             from: makeResult([
+diff --git a/tvosApp/NuvioTVTests/CalendarOptionsTests.swift b/tvosApp/NuvioTVTests/CalendarOptionsTests.swift
+index 22e214d2..53e72358 100644
+--- a/tvosApp/NuvioTVTests/CalendarOptionsTests.swift
++++ b/tvosApp/NuvioTVTests/CalendarOptionsTests.swift
+@@ -87,6 +87,10 @@ final class CalendarEntryRulesTests: XCTestCase {
+     }
+ 
+     func testSpoilersStayHiddenUntilKnownWatched() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let entry = episode(1, e: 5, on: day(20))
+         XCTAssertFalse(CalendarEntryRules.hidesSpoilers(entry, hideSpoilers: false, watched: nil))
+         XCTAssertTrue(CalendarEntryRules.hidesSpoilers(entry, hideSpoilers: true, watched: nil))
+diff --git a/tvosApp/NuvioTVTests/EpisodeReleaseDateParsingTests.swift b/tvosApp/NuvioTVTests/EpisodeReleaseDateParsingTests.swift
+index a555faa2..9ef885b0 100644
+--- a/tvosApp/NuvioTVTests/EpisodeReleaseDateParsingTests.swift
++++ b/tvosApp/NuvioTVTests/EpisodeReleaseDateParsingTests.swift
+@@ -45,6 +45,10 @@ final class EpisodeReleaseDateParsingTests: XCTestCase {
+     }
+ 
+     func testTimestampUsesLocalCalendarDayBehindUTC() throws {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let newYork = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+         let released = "2026-12-07T04:00:00.000Z" // Dec 6 23:00 EST
+ 
+@@ -66,6 +70,10 @@ final class EpisodeReleaseDateParsingTests: XCTestCase {
+     }
+ 
+     func testMidnightUTCTimestampRollsBackOneDayBehindUTC() throws {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let newYork = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+         let released = "2026-12-07T00:00:00.000Z" // Dec 6 19:00 EST
+ 
+@@ -84,6 +92,10 @@ final class EpisodeReleaseDateParsingTests: XCTestCase {
+     }
+ 
+     func testTimestampUsesLocalCalendarDayAheadOfUTC() throws {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+         let released = "2026-12-06T20:00:00.000Z" // Dec 7 05:00 JST
+ 
+@@ -125,6 +137,10 @@ final class EpisodeReleaseDateParsingTests: XCTestCase {
+     }
+ 
+     func testDateOnlyValuePreservesCalendarDayAcrossTimeZones() throws {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let newYork = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+         let utc = TimeZone(secondsFromGMT: 0)!
+         let tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+diff --git a/tvosApp/NuvioTVTests/PlaybackBackendPolicyTests.swift b/tvosApp/NuvioTVTests/PlaybackBackendPolicyTests.swift
+index 35b38851..c50613f3 100644
+--- a/tvosApp/NuvioTVTests/PlaybackBackendPolicyTests.swift
++++ b/tvosApp/NuvioTVTests/PlaybackBackendPolicyTests.swift
+@@ -6042,6 +6042,10 @@ final class EpisodeResumeIsolationTests: XCTestCase {
+ 
+     @MainActor
+     func testManuallyWatchedEpisodeSeedsASeasonRolloverAlert() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let meta = makeSeries()
+         XCTAssertTrue(WatchedStore.markWatched(meta, season: 1, episode: 2))
+ 
+@@ -7250,6 +7254,10 @@ final class ContinueWatchingDismissStoreTests: XCTestCase {
+     }
+ 
+     func testEpisodeAiringTodayUsesTodayLabel() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let item = makeUpNextItem(released: isoDay(daysAgo: 0), watchedDaysAgo: 1)
+ 
+         XCTAssertEqual(item.airDateText, "Today")
+@@ -7282,6 +7290,10 @@ final class ContinueWatchingDismissStoreTests: XCTestCase {
+     }
+ 
+     func testEpisodeGuideDateOverridesAStaleStoredAirDate() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let today = isoDay(daysAgo: 0)
+         let item = ContinueWatchingItem(
+             meta: makeMeta(id: "guide-date", type: "series", videos: [
+@@ -7398,6 +7410,10 @@ final class ContinueWatchingDismissStoreTests: XCTestCase {
+     }
+ 
+     func testDatedSeriesContinueWatchingItemWithUndatedEpisodeHasAiredFalse() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let meta = makeMeta(id: "from-test", type: "series", videos: [
+             NuvioVideo(id: "from-test:4:10", title: "S4 Finale", season: 4, episode: 10, thumbnail: nil, overview: nil, released: "2026-11-01", rating: nil),
+             NuvioVideo(id: "from-test:5:1", title: "TBA", season: 5, episode: 1, thumbnail: nil, overview: nil, released: nil, rating: nil)
+@@ -7449,6 +7465,10 @@ final class ContinueWatchingDismissStoreTests: XCTestCase {
+ 
+     /// A drop that landed while the viewer was away is news.
+     func testUpNextBadgeReadsNewEpisodeWhenTheDropFollowedTheSeedWatch() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let item = makeUpNextItem(released: isoDay(daysAgo: 5), watchedDaysAgo: 30)
+         XCTAssertEqual(item.upNextBadgeText, "NEW EPISODE")
+     }
+@@ -7457,12 +7477,20 @@ final class ContinueWatchingDismissStoreTests: XCTestCase {
+     /// previous one is a backlog entry, so it must read "Next Up" even though it
+     /// aired inside the release-alert window.
+     func testUpNextBadgeReadsNextUpWhenTheEpisodeWasOutBeforeTheSeedWatch() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let item = makeUpNextItem(released: isoDay(daysAgo: 40), watchedDaysAgo: 2)
+         XCTAssertEqual(item.upNextBadgeText, "NEXT UP")
+     }
+ 
+     /// Outside the window nothing is news, whatever the watch history says.
+     func testUpNextBadgeReadsNextUpForAnEpisodeOlderThanTheAlertWindow() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let item = makeUpNextItem(
+             released: isoDay(daysAgo: EpisodeReleasePolicy.newEpisodeWindowDays + 10),
+             watchedDaysAgo: 400
+@@ -7472,6 +7500,10 @@ final class ContinueWatchingDismissStoreTests: XCTestCase {
+ 
+     /// A drop that opens a later season than the one being watched says so.
+     func testUpNextBadgeReadsNewSeasonWhenTheDropCrossesASeason() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let item = makeUpNextItem(
+             released: isoDay(daysAgo: 5),
+             watchedDaysAgo: 30,
+@@ -7485,6 +7517,10 @@ final class ContinueWatchingDismissStoreTests: XCTestCase {
+     /// Within a season it stays "New Episode" — the premiere claim needs a real
+     /// rollover, not just an episode 1.
+     func testUpNextBadgeStaysNewEpisodeWithinTheSameSeason() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let item = makeUpNextItem(
+             released: isoDay(daysAgo: 5),
+             watchedDaysAgo: 30,
+@@ -7498,6 +7534,10 @@ final class ContinueWatchingDismissStoreTests: XCTestCase {
+     /// A card persisted before the seed season was recorded must not guess at a
+     /// rollover; it falls back to the plain drop badge.
+     func testUpNextBadgeWithoutASeedSeasonDoesNotClaimANewSeason() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let item = makeUpNextItem(released: isoDay(daysAgo: 5), watchedDaysAgo: 30, season: 3, episode: 1)
+         XCTAssertEqual(item.upNextBadgeText, "NEW EPISODE")
+     }
+@@ -7505,6 +7545,10 @@ final class ContinueWatchingDismissStoreTests: XCTestCase {
+     /// A rollover outside the alert window is not news at all, so it must not
+     /// jump the "New Season" queue either.
+     func testUpNextBadgeDoesNotClaimANewSeasonOutsideTheAlertWindow() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let item = makeUpNextItem(
+             released: isoDay(daysAgo: EpisodeReleasePolicy.newEpisodeWindowDays + 10),
+             watchedDaysAgo: 400,
+@@ -7952,6 +7996,10 @@ final class ContinueWatchingDismissStoreTests: XCTestCase {
+ 
+     @MainActor
+     func testTraktAndSimklContinueWatchingCheckpointsPreserveResumePosition() async {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let series = makeSeries()
+         TraktProgressService.recordLocalPlayback(
+             meta: series,
+diff --git a/tvosApp/NuvioTVTests/SearchHistoryTests.swift b/tvosApp/NuvioTVTests/SearchHistoryTests.swift
+index 273175ab..e4938a29 100644
+--- a/tvosApp/NuvioTVTests/SearchHistoryTests.swift
++++ b/tvosApp/NuvioTVTests/SearchHistoryTests.swift
+@@ -1302,6 +1302,10 @@ final class SearchAndDiscoverLifecycleTests: XCTestCase {
+ 
+     @MainActor
+     func testSearchStaleCompletionCannotCancelReplacementTimeout() async throws {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let repo = ControllableLifecycleRepository()
+         try await assertStaleSearchCompletionDoesNotCancelTimeout(
+             SearchViewModel(repository: repo, searchTimeout: 0.3), repository: repo
+@@ -1310,6 +1314,10 @@ final class SearchAndDiscoverLifecycleTests: XCTestCase {
+ 
+     @MainActor
+     func testNetflixSearchStaleCompletionCannotCancelReplacementTimeout() async throws {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let repo = ControllableLifecycleRepository()
+         try await assertStaleSearchCompletionDoesNotCancelTimeout(
+             NetflixSearchViewModel(repository: repo, searchTimeout: 0.3), repository: repo
+diff --git a/tvosApp/NuvioTVTests/WatchPartyFoundationTests.swift b/tvosApp/NuvioTVTests/WatchPartyFoundationTests.swift
+index 3bd1cae3..806b3922 100644
+--- a/tvosApp/NuvioTVTests/WatchPartyFoundationTests.swift
++++ b/tvosApp/NuvioTVTests/WatchPartyFoundationTests.swift
+@@ -45,6 +45,10 @@ final class WatchPartyFoundationTests: XCTestCase {
+     }
+ 
+     func testSharedSourceNoticeDoesNotExposePrivateLinkOrHeaders() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let stream = WatchPartyStream(
+             mediaKey: "movie|tt1||",
+             url: "https://stream.example.test/play?token=SECRET_URL_TOKEN",
+-- 
+2.54.0 (Apple Git-157)
+
