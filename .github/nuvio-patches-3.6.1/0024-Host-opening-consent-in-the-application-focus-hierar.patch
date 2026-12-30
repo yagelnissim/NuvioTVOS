@@ -1,0 +1,149 @@
+From 18c60bda9c14a91998fbaab0c935c4ec9af2947c Mon Sep 17 00:00:00 2001
+From: Nuvio Release Automation <actions@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 16:00:57 +0200
+Subject: [PATCH] Host opening consent in the application focus hierarchy
+
+---
+ .../UI/Settings/OpeningSharingSheet.swift     | 36 ++++++++++++++-----
+ .../UI/Settings/OpeningSignInSheet.swift      |  3 +-
+ .../HebrewNavigationUITests.swift             |  6 +++-
+ 3 files changed, 35 insertions(+), 10 deletions(-)
+
+diff --git a/tvosApp/NuvioTV/Sources/UI/Settings/OpeningSharingSheet.swift b/tvosApp/NuvioTV/Sources/UI/Settings/OpeningSharingSheet.swift
+index 72d9cf86..273a0b0a 100644
+--- a/tvosApp/NuvioTV/Sources/UI/Settings/OpeningSharingSheet.swift
++++ b/tvosApp/NuvioTV/Sources/UI/Settings/OpeningSharingSheet.swift
+@@ -4,6 +4,7 @@ import SwiftUI
+ /// on, share with a GitHub account, or turn it off. Nothing is sent before they have chosen.
+ struct OpeningSharingSheet: View {
+     var foundInEpisode = false
++    var onClose: (() -> Void)? = nil
+ 
+     @Environment(\.dismiss) private var dismiss
+     @State private var signsIn = false
+@@ -22,15 +23,17 @@ struct OpeningSharingSheet: View {
+                     onSignedIn: { _ in
+                         ProfileSettings.store(for: profile).set(true, forKey: SettingsKey.askedToShareOpenings)
+                         OpeningShare.start(for: profile)
++                        if let onClose { onClose() }
+                     },
+-                    onCancel: isChoice ? { signsIn = false } : nil
++                    onCancel: isChoice ? { signsIn = false } : { close() },
++                    dismissAfterSignIn: onClose == nil
+                 )
+             } else {
+                 question
+             }
+         }
+         // From the sign-in back to the question.
+-        .onExitCommand { if signsIn, isChoice { signsIn = false } else { dismiss() } }
++        .onExitCommand { if signsIn, isChoice { signsIn = false } else { close() } }
+         // Sheets attached outside the app locale modifier need the same focus
+         // geometry and selected locale as the view that presented them.
+         .appliesAppLocale()
+@@ -64,7 +67,7 @@ struct OpeningSharingSheet: View {
+                 ) {
+                     ProfileSettings.store(for: profile).set(true, forKey: SettingsKey.askedToShareOpenings)
+                     OpeningShare.start(for: profile, anonymously: true)
+-                    dismiss()
++                    close()
+                 }
+                 ProviderLoginGlassButton(title: L10n.string("tvos_share_openings_account", fallback: "Share with GitHub"), isPrimary: false, focusBinding: $isAccountFocused) {
+                     signsIn = true
+@@ -72,7 +75,7 @@ struct OpeningSharingSheet: View {
+                 ProviderLoginGlassButton(title: L10n.string("tvos_share_openings_off", fallback: "Don't Share"), isPrimary: false, focusBinding: $isOffFocused) {
+                     ProfileSettings.store(for: profile).set(true, forKey: SettingsKey.askedToShareOpenings)
+                     OpeningShare.stop(for: profile)
+-                    dismiss()
++                    close()
+                 }
+             }
+         }
+@@ -96,6 +99,10 @@ struct OpeningSharingSheet: View {
+         }
+     }
+ 
++    private func close() {
++        if let onClose { onClose() } else { dismiss() }
++    }
++
+     private func message(_ text: String, opacity: Double = 0.62) -> some View {
+         Text(text)
+             .font(.system(size: 23, weight: .medium))
+@@ -120,7 +127,23 @@ struct OpeningSharingQuestion: ViewModifier {
+     @State private var activePrompt: Prompt?
+ 
+     func body(content: Content) -> some View {
+-        content
++        ZStack {
++            // Keep the owning Home view mounted, as Details/Player do, but
++            // take it out of the native focus engine until consent is closed.
++            content
++                .disabled(activePrompt != nil)
++                .accessibilityHidden(activePrompt != nil)
++                .opacity(activePrompt == nil ? 1 : 0)
++
++            if let prompt = activePrompt {
++                Color.black.ignoresSafeArea()
++                OpeningSharingSheet(foundInEpisode: prompt == .afterMatch, onClose: { activePrompt = nil })
++                    .modifier(GlassOrMaterialBackground(shape: AppPanelStyle.shape(), material: .regularMaterial))
++                    .accessibilityElement(children: .contain)
++                    .focusSection()
++                    .zIndex(1)
++            }
++        }
+             .task(id: isReadyForUpdatePrompt) {
+                 guard isReadyForUpdatePrompt, activePrompt == nil,
+                       (try? await Task.sleep(for: .milliseconds(1200))) != nil,
+@@ -136,8 +159,5 @@ struct OpeningSharingQuestion: ViewModifier {
+                 ProfileSettings.current.set(true, forKey: SettingsKey.askedToShareOpenings)
+                 activePrompt = .afterMatch
+             }
+-            .sheet(item: $activePrompt) { prompt in
+-                OpeningSharingSheet(foundInEpisode: prompt == .afterMatch)
+-            }
+     }
+ }
+diff --git a/tvosApp/NuvioTV/Sources/UI/Settings/OpeningSignInSheet.swift b/tvosApp/NuvioTV/Sources/UI/Settings/OpeningSignInSheet.swift
+index f19cc763..aea3bd55 100644
+--- a/tvosApp/NuvioTV/Sources/UI/Settings/OpeningSignInSheet.swift
++++ b/tvosApp/NuvioTV/Sources/UI/Settings/OpeningSignInSheet.swift
+@@ -7,6 +7,7 @@ struct OpeningSignInSheet: View {
+     let onSignedIn: (String) -> Void
+     /// Instead of closing.
+     var onCancel: (() -> Void)?
++    var dismissAfterSignIn = true
+ 
+     @Environment(\.dismiss) private var dismiss
+     @State private var code: OpeningGitHub.Code?
+@@ -94,7 +95,7 @@ struct OpeningSignInSheet: View {
+             code = new
+             let login = try await OpeningGitHub.shared.signIn(with: new, for: profile)
+             onSignedIn(login.userName)
+-            dismiss()
++            if dismissAfterSignIn { dismiss() }
+         } catch {
+             // Closing the sheet ends it as well.
+             guard !Task.isCancelled else { return }
+diff --git a/tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift b/tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift
+index 3f3b5bc0..85b8b0c7 100644
+--- a/tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift
++++ b/tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift
+@@ -180,12 +180,16 @@ final class HebrewNavigationUITests: XCTestCase {
+         let homePoster = app.buttons.matching(NSPredicate(
+             format: "identifier BEGINSWITH %@", "poster-card-movie_top"
+         )).firstMatch
+-        XCTAssertTrue(homePoster.waitForExistence(timeout: 45), "Home catalog must load")
+         let declineSharing = app.buttons["אל תשתף"]
++        let firstScreen = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
++            homePoster.exists || declineSharing.exists
++        }, object: nil)
++        XCTAssertEqual(XCTWaiter.wait(for: [firstScreen], timeout: 45), .completed, "Home or its privacy question must load")
+         if declineSharing.waitForExistence(timeout: 10) {
+             selectTVElement(declineSharing, in: app)
+             XCTAssertTrue(declineSharing.waitForNonExistence(timeout: 8), "Privacy question must close")
+         }
++        XCTAssertTrue(homePoster.waitForExistence(timeout: 45), "Home catalog must load")
+         return app
+     }
+ 
