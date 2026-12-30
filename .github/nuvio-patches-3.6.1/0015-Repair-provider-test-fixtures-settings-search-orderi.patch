@@ -1,0 +1,173 @@
+From ef38c51f7edf4fa55f0280027507e58548a0c8bd Mon Sep 17 00:00:00 2001
+From: Nuvio CI Repair <actions@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 21:08:02 +0200
+Subject: [PATCH 15/21] Repair provider test fixtures, settings search ordering
+ and Hebrew persistence coverage
+
+---
+ .../DetailsWatchlistQueueOwnershipTests.swift | 10 +++---
+ .../ProfileSettingsStoreIdentityTests.swift   | 36 +++++++++++++++++++
+ .../TmdbRequestContextTests.swift             | 13 ++++---
+ .../NuvioTVTests/TrailerSettingsTests.swift   | 16 +++++++--
+ 4 files changed, 62 insertions(+), 13 deletions(-)
+
+diff --git a/tvosApp/NuvioTVTests/DetailsWatchlistQueueOwnershipTests.swift b/tvosApp/NuvioTVTests/DetailsWatchlistQueueOwnershipTests.swift
+index 103c5a62..ad02fae6 100644
+--- a/tvosApp/NuvioTVTests/DetailsWatchlistQueueOwnershipTests.swift
++++ b/tvosApp/NuvioTVTests/DetailsWatchlistQueueOwnershipTests.swift
+@@ -62,7 +62,7 @@ private final class QueueOwnershipFixture {
+     private let previousSettings = ProfileSettings.activeProfileID
+     private let previousPrimary = ProfileSettings.isPrimaryProfileStore(ProfileSettings.current)
+     private let previousLibrary = LibraryStore.activeProfileId
+-    var store: UserDefaults { ProfileSettings.current }
++    var store: UserDefaults { ProfileSettings.store(for: profile) }
+ 
+     init(_ mode: QueueOwnershipMode) {
+         ProfileSettings.setActiveProfile(profile, isPrimary: false)
+@@ -74,6 +74,7 @@ private final class QueueOwnershipFixture {
+     }
+ 
+     func restore() {
++        XCTAssertTrue(ProviderCredentialStore.set(nil, forKey: SettingsKey.mdbListApiKey, in: store, profileScope: profile))
+         LibraryStore.setActiveProfile(previousLibrary)
+         if let previousSettings {
+             ProfileSettings.setActiveProfile(previousSettings, isPrimary: previousPrimary)
+@@ -120,10 +121,7 @@ private final class QueueOwnershipFixture {
+                                                 store: store, tokenStorage: tokens)
+             }
+         case .mdbAPIKey:
+-            // Activating a secondary profile marks its MDBList key as cleared, and the store
+-            // ignores the legacy mirror seeded here for as long as the marker stays.
+-            forgetClearedProviderCredentials(profileScope: profile)
+-            store.set("api-key-\(suffix)", forKey: SettingsKey.mdbListApiKey)
++            XCTAssertTrue(ProviderCredentialStore.set("api-key-\(suffix)", forKey: SettingsKey.mdbListApiKey, in: store, profileScope: profile))
+         }
+         store.set(mode.source.rawValue, forKey: SettingsKey.traktLibrarySourceMode)
+     }
+@@ -138,7 +136,7 @@ private final class QueueOwnershipFixture {
+         case .mdbOAuth:
+             MdbListAuthStore.clearAuth(profileScope: profile, store: store, tokenStorage: tokens)
+         case .mdbAPIKey:
+-            store.removeObject(forKey: SettingsKey.mdbListApiKey)
++            XCTAssertTrue(ProviderCredentialStore.set(nil, forKey: SettingsKey.mdbListApiKey, in: store, profileScope: profile))
+         }
+     }
+ }
+diff --git a/tvosApp/NuvioTVTests/ProfileSettingsStoreIdentityTests.swift b/tvosApp/NuvioTVTests/ProfileSettingsStoreIdentityTests.swift
+index 3971fc93..a4688fe9 100644
+--- a/tvosApp/NuvioTVTests/ProfileSettingsStoreIdentityTests.swift
++++ b/tvosApp/NuvioTVTests/ProfileSettingsStoreIdentityTests.swift
+@@ -24,6 +24,42 @@ final class ProfileSettingsStoreIdentityTests: XCTestCase {
+         XCTAssertTrue(ProfileSettings.store(for: "") === UserDefaults.standard)
+     }
+ 
++    // Exercise the existing-profile activation/migration path using a seeded
++    // persisted profile, rather than just checking values in the same object.
++    func testExistingHebrewProfileKeepsLanguageAndPlaybackPreferencesAfterReactivation() {
++        let id = "hebrew-preservation-\(UUID().uuidString)"
++        let suite = "nuvio.tv.profile.settings.\(id)"
++        let store = ProfileSettings.store(for: id)
++        let previousID = ProfileSettings.activeProfileID
++        let previousWasPrimary = ProfileSettings.isPrimaryProfileStore(ProfileSettings.current)
++        defer {
++            if let previousID {
++                ProfileSettings.setActiveProfile(previousID, isPrimary: previousWasPrimary)
++            } else {
++                ProfileSettings.clearActiveProfile()
++            }
++            store.removePersistentDomain(forName: suite)
++        }
++
++        ProfileSettings.setActiveProfile(id, isPrimary: false)
++        store.set("he", forKey: SettingsKey.language)
++        let subtitles = SubtitleLanguagePreferences.encode(["Hebrew", "English"])
++        store.set(subtitles, forKey: SettingsKey.subtitleLanguages)
++        store.set("Hebrew", forKey: SettingsKey.audioLanguage)
++        store.set(true, forKey: SettingsKey.reuseLastLink)
++        store.set(-1, forKey: SettingsKey.reuseLastLinkCacheHours)
++        ProfileSettings.clearActiveProfile()
++        ProfileSettings.setActiveProfile(id, isPrimary: false)
++
++        let reopened = UserDefaults(suiteName: suite)!
++        XCTAssertEqual(AppLanguage.fromStored(reopened.string(forKey: SettingsKey.language)), .hebrew)
++        XCTAssertEqual(reopened.string(forKey: SettingsKey.subtitleLanguages), subtitles)
++        XCTAssertEqual(reopened.string(forKey: SettingsKey.audioLanguage), "Hebrew")
++        XCTAssertTrue(reopened.bool(forKey: SettingsKey.reuseLastLink))
++        XCTAssertEqual(reopened.integer(forKey: SettingsKey.reuseLastLinkCacheHours), -1)
++        XCTAssertEqual(ProfileSettings.current.string(forKey: SettingsKey.language), "he")
++    }
++
+     func testActivatingExistingSecondaryProfilePreservesWeTrakrSignInMarker() {
+         let id = "wetrakr-secondary-preservation-\(UUID().uuidString)"
+         let store = ProfileSettings.store(for: id)
+diff --git a/tvosApp/NuvioTVTests/TmdbRequestContextTests.swift b/tvosApp/NuvioTVTests/TmdbRequestContextTests.swift
+index 4c48cb50..07113fc6 100644
+--- a/tvosApp/NuvioTVTests/TmdbRequestContextTests.swift
++++ b/tvosApp/NuvioTVTests/TmdbRequestContextTests.swift
+@@ -5,16 +5,19 @@ import XCTest
+ @MainActor
+ final class TmdbRequestContextTests: XCTestCase {
+     func testSettingsRemainCapturedAcrossSuspensionAndDirectResolution() async {
+-        let suiteName = "tmdb-context-\(UUID().uuidString)"
+-        let defaults = UserDefaults(suiteName: suiteName)!
+-        defer { defaults.removePersistentDomain(forName: suiteName) }
+-        defaults.set(" dummy-key-A ", forKey: SettingsKey.tmdbApiKey)
++        let profileID = "tmdb-context-\(UUID().uuidString)"
++        let defaults = ProfileSettings.store(for: profileID)
++        defer {
++            XCTAssertTrue(ProviderCredentialStore.set(nil, forKey: SettingsKey.tmdbApiKey, in: defaults, profileScope: profileID))
++            defaults.removePersistentDomain(forName: "nuvio.tv.profile.settings.\(profileID)")
++        }
++        XCTAssertTrue(ProviderCredentialStore.set(" dummy-key-A ", forKey: SettingsKey.tmdbApiKey, in: defaults, profileScope: profileID))
+         defaults.set(true, forKey: SettingsKey.tmdbEnabled)
+         defaults.set("es_419", forKey: SettingsKey.tmdbLanguage)
+         defaults.set(true, forKey: SettingsKey.tmdbUseArtwork)
+ 
+         await TmdbDetailsService.withRequestContext(defaults: defaults) {
+-            defaults.set("dummy-key-B", forKey: SettingsKey.tmdbApiKey)
++            XCTAssertTrue(ProviderCredentialStore.set("dummy-key-B", forKey: SettingsKey.tmdbApiKey, in: defaults, profileScope: profileID))
+             defaults.set(false, forKey: SettingsKey.tmdbEnabled)
+             defaults.set("fr-FR", forKey: SettingsKey.tmdbLanguage)
+             defaults.set(false, forKey: SettingsKey.tmdbUseArtwork)
+diff --git a/tvosApp/NuvioTVTests/TrailerSettingsTests.swift b/tvosApp/NuvioTVTests/TrailerSettingsTests.swift
+index 22a5a52c..71c1a504 100644
+--- a/tvosApp/NuvioTVTests/TrailerSettingsTests.swift
++++ b/tvosApp/NuvioTVTests/TrailerSettingsTests.swift
+@@ -300,8 +300,14 @@ final class TrailerSettingsTests: XCTestCase {
+     }
+ 
+     func testTrailerConfigurationIdentityDoesNotExposeRawAPIKey() async {
++        let profileID = "trailer-cache-\(UUID().uuidString)"
++        let testDefaults = ProfileSettings.store(for: profileID)
++        defer {
++            XCTAssertTrue(ProviderCredentialStore.set(nil, forKey: SettingsKey.tmdbApiKey, in: testDefaults, profileScope: profileID))
++            testDefaults.removePersistentDomain(forName: "nuvio.tv.profile.settings.\(profileID)")
++        }
+         let key = "trailer-cache-test-secret"
+-        testDefaults.set(key, forKey: SettingsKey.tmdbApiKey)
++        XCTAssertTrue(ProviderCredentialStore.set(key, forKey: SettingsKey.tmdbApiKey, in: testDefaults, profileScope: profileID))
+         testDefaults.set(true, forKey: SettingsKey.tmdbEnabled)
+         testDefaults.set(true, forKey: SettingsKey.tmdbUseTrailers)
+ 
+@@ -734,6 +740,12 @@ final class TrailerSettingsTests: XCTestCase {
+     }
+ 
+     func testTrailerLanguageResolvesIndependentlyFromDisabledTMDBAndArtworkLanguage() {
++        let profileID = "trailer-language-\(UUID().uuidString)"
++        let testDefaults = ProfileSettings.store(for: profileID)
++        defer {
++            XCTAssertTrue(ProviderCredentialStore.set(nil, forKey: SettingsKey.tmdbApiKey, in: testDefaults, profileScope: profileID))
++            testDefaults.removePersistentDomain(forName: "nuvio.tv.profile.settings.\(profileID)")
++        }
+         // Fresh store on a non-English system/app language with TMDB disabled must stay English.
+         testDefaults.set(false, forKey: SettingsKey.tmdbEnabled)
+         testDefaults.set("nl", forKey: SettingsKey.language)
+@@ -741,7 +753,7 @@ final class TrailerSettingsTests: XCTestCase {
+ 
+         // When TMDB integration is disabled, Auto must default to English rather than letting
+         // App Language or legacy TMDB language force localized YouTube trailers over direct HD sources.
+-        testDefaults.set("tmdb-key", forKey: SettingsKey.tmdbApiKey)
++        XCTAssertTrue(ProviderCredentialStore.set("tmdb-key", forKey: SettingsKey.tmdbApiKey, in: testDefaults, profileScope: profileID))
+         TmdbMetadataLanguage.selectManual("de", in: testDefaults)
+         XCTAssertEqual(TrailerLanguagePreference.resolvedLanguage(in: testDefaults, systemLanguage: "nl-NL"), "en")
+ 

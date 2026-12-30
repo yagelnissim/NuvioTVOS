@@ -1,0 +1,226 @@
+From 70ff4428caa414ce674c6d3962ffd0a2cfb25ed5 Mon Sep 17 00:00:00 2001
+From: Nuvio repair <nuvio-repair@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 22:18:34 +0200
+Subject: [PATCH 21/21] Make playback diagnostics and labels independent of
+ host locale
+
+---
+ tvosApp/NuvioTVTests/NuvioBrandingTests.swift |  4 ++
+ .../NuvioTVTests/PlaybackChaptersTests.swift  |  4 ++
+ .../PlaybackErrorDiagnosticTests.swift        | 48 +++++++++++++++++++
+ .../PlaybackIssueReportStoreTests.swift       |  4 ++
+ .../PlayerControlsSettingsTests.swift         |  4 ++
+ .../NuvioTVTests/PlexSkipMarkersTests.swift   |  4 ++
+ 6 files changed, 68 insertions(+)
+
+diff --git a/tvosApp/NuvioTVTests/NuvioBrandingTests.swift b/tvosApp/NuvioTVTests/NuvioBrandingTests.swift
+index d7831cd7..1ceb65ba 100644
+--- a/tvosApp/NuvioTVTests/NuvioBrandingTests.swift
++++ b/tvosApp/NuvioTVTests/NuvioBrandingTests.swift
+@@ -216,6 +216,10 @@ final class NuvioBrandingTests: XCTestCase {
+ 
+     /// The desktop app's six icons in its order, then Liquid Glass, then the app's own icon.
+     func testThePickerListsTheSevenMarksThenTheAppsOwnIcon() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         XCTAssertEqual(
+             NuvioAppIcon.allCases.map(\.label),
+             ["Original", "Arctic Blue", "Emerald", "Rose Gold", "Copper", "Graphite", "Liquid Glass", "NuvioTVOS"]
+diff --git a/tvosApp/NuvioTVTests/PlaybackChaptersTests.swift b/tvosApp/NuvioTVTests/PlaybackChaptersTests.swift
+index b6b0d86a..ef442989 100644
+--- a/tvosApp/NuvioTVTests/PlaybackChaptersTests.swift
++++ b/tvosApp/NuvioTVTests/PlaybackChaptersTests.swift
+@@ -38,6 +38,10 @@ final class PlaybackChaptersTests: XCTestCase {
+     }
+ 
+     func testGenericNamesBecomeChapterNumbers() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         XCTAssertEqual(PlaybackChapters.displayName(chapter(0, "Opening", 0, 90), index: 0), "Opening")
+         XCTAssertEqual(PlaybackChapters.displayName(chapter(1, "Chapter 03", 90, 200), index: 2), "Chapter 3")
+         XCTAssertEqual(PlaybackChapters.displayName(chapter(2, "  ", 90, 200), index: 4), "Chapter 5")
+diff --git a/tvosApp/NuvioTVTests/PlaybackErrorDiagnosticTests.swift b/tvosApp/NuvioTVTests/PlaybackErrorDiagnosticTests.swift
+index 943f358c..d06c9340 100644
+--- a/tvosApp/NuvioTVTests/PlaybackErrorDiagnosticTests.swift
++++ b/tvosApp/NuvioTVTests/PlaybackErrorDiagnosticTests.swift
+@@ -4,6 +4,10 @@ import XCTest
+ final class PlaybackErrorDiagnosticTests: XCTestCase {
+ 
+     func testHostConnectionRefusedCode1004() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let rawError = "Task <F389B3E7-0AF7-46E4-9694-0115B2A19BF7>.<1> HTTP load failed, 0/0 bytes (error code: -1004 [1:61])"
+         let streamURL = URL(string: "https://nexus-226.nord.tb-cdn.st/dld/1540d500-7774-4825-901b-ecd15214d771?token=85d92d72")!
+ 
+@@ -22,6 +26,10 @@ final class PlaybackErrorDiagnosticTests: XCTestCase {
+     }
+ 
+     func testHttp403ReportsAccessDeniedWithoutClaimingTheLinkExpired() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let rawError = "HTTP 403 Forbidden"
+         let streamURL = URL(string: "https://aiostreams.elfhosted.com/playback/token123")!
+ 
+@@ -43,6 +51,10 @@ final class PlaybackErrorDiagnosticTests: XCTestCase {
+     }
+ 
+     func testHttp401Remains401() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let diag = PlaybackErrorDiagnostic.analyze(
+             errorMessage: "HTTP/1.1 401 Unauthorized",
+             streamURL: URL(string: "https://stream.example/play")!
+@@ -58,6 +70,10 @@ final class PlaybackErrorDiagnosticTests: XCTestCase {
+     }
+ 
+     func testRecognizesExplicitHttp403FormsInNestedErrors() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let explicitHTTP403Errors = [
+             "HTTP403",
+             "HTTP403.",
+@@ -145,6 +161,10 @@ final class PlaybackErrorDiagnosticTests: XCTestCase {
+     }
+ 
+     func testRateLimitedHttp429() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let rawError = "Origin answered HTTP 429 for the source"
+         let streamURL = URL(string: "https://nexus-226.nord.tb-cdn.st/dld/token123")!
+ 
+@@ -162,6 +182,10 @@ final class PlaybackErrorDiagnosticTests: XCTestCase {
+     }
+ 
+     func testFileNotFoundHttp404() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let rawError = "HTTP 404 Not Found"
+         let streamURL = URL(string: "https://example.com/stream.mkv")!
+ 
+@@ -177,6 +201,10 @@ final class PlaybackErrorDiagnosticTests: XCTestCase {
+     }
+ 
+     func testServerOutageHttp502() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let rawError = "HTTP 502 Bad Gateway"
+         let streamURL = URL(string: "https://debrid.example.org/play")!
+ 
+@@ -192,6 +220,10 @@ final class PlaybackErrorDiagnosticTests: XCTestCase {
+     }
+ 
+     func testNetworkOfflineCode1009() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let rawError = "Error Domain=NSURLErrorDomain Code=-1009 \"The Internet connection appears to be offline.\""
+         let streamURL = URL(string: "https://nexus-226.nord.tb-cdn.st/dld/123")!
+ 
+@@ -208,6 +240,10 @@ final class PlaybackErrorDiagnosticTests: XCTestCase {
+     }
+ 
+     func testCorruptStreamDemuxerFailureOnRemoteURL() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let rawError = "Demuxer: open failed (Invalid data found when processing input (-1094995529))"
+         let streamURL = URL(string: "https://nexus-226.nord.tb-cdn.st/dld/123")!
+ 
+@@ -223,6 +259,10 @@ final class PlaybackErrorDiagnosticTests: XCTestCase {
+     }
+ 
+     func testSimulatorAV1Compatibility() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let rawError = "AV1 playback is unavailable in the Apple TV Simulator. Choose an H.264 or HEVC stream."
+ 
+         let diag = PlaybackErrorDiagnostic.analyze(
+@@ -236,6 +276,10 @@ final class PlaybackErrorDiagnosticTests: XCTestCase {
+     }
+ 
+     func testEngineUnavailable() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let rawError = "AetherEngine is unavailable on this device."
+ 
+         let diag = PlaybackErrorDiagnostic.analyze(
+@@ -249,6 +293,10 @@ final class PlaybackErrorDiagnosticTests: XCTestCase {
+     }
+ 
+     func testCannotFindHostCode1003() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let rawError = "Error Domain=NSURLErrorDomain Code=-1003 \"A server with the specified hostname could not be found.\""
+         let streamURL = URL(string: "https://unknown.download.real-debrid.com/d/123/movie.mp4")!
+ 
+diff --git a/tvosApp/NuvioTVTests/PlaybackIssueReportStoreTests.swift b/tvosApp/NuvioTVTests/PlaybackIssueReportStoreTests.swift
+index b90a9d3d..080881ca 100644
+--- a/tvosApp/NuvioTVTests/PlaybackIssueReportStoreTests.swift
++++ b/tvosApp/NuvioTVTests/PlaybackIssueReportStoreTests.swift
+@@ -12,6 +12,10 @@ final class PlaybackIssueReportStoreTests: XCTestCase {
+     }
+ 
+     func testSnapshotDoesNotPersistFreeFormErrorOrSourceData() throws {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let data = try JSONEncoder().encode(snapshot())
+         let text = try XCTUnwrap(String(data: data, encoding: .utf8))
+         for secret in ["secret", "example.com", "movie.mkv", "private-token", "private-auth", "Authorization"] {
+diff --git a/tvosApp/NuvioTVTests/PlayerControlsSettingsTests.swift b/tvosApp/NuvioTVTests/PlayerControlsSettingsTests.swift
+index 822589d8..50a5e8ef 100644
+--- a/tvosApp/NuvioTVTests/PlayerControlsSettingsTests.swift
++++ b/tvosApp/NuvioTVTests/PlayerControlsSettingsTests.swift
+@@ -3795,6 +3795,10 @@ extension PlayerControlsSettingsTests {
+     }
+ 
+     func testTVPlayerButtonOrderIncludesSpeed() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         XCTAssertEqual(TVPlayerButton(caseInsensitive: "speed"), .speed)
+         XCTAssertEqual(TVPlayerButton.speed.title, "Playback Speed Button")
+         XCTAssertTrue(TVPlayerButtonOrder.defaultOrder.contains(.speed))
+diff --git a/tvosApp/NuvioTVTests/PlexSkipMarkersTests.swift b/tvosApp/NuvioTVTests/PlexSkipMarkersTests.swift
+index 31331efa..7d846fd0 100644
+--- a/tvosApp/NuvioTVTests/PlexSkipMarkersTests.swift
++++ b/tvosApp/NuvioTVTests/PlexSkipMarkersTests.swift
+@@ -48,6 +48,10 @@ final class PlexSkipMarkersTests: XCTestCase {
+     }
+ 
+     func testOnlyTheFinalCreditsAreTheEnding() {
++        // This assertion checks literal English copy, independent of the host locale.
++        let previousLanguage = AppLocaleManager.shared.language
++        L10n.reload(languageTag: "en")
++        defer { L10n.reload(languageTag: previousLanguage == .system ? nil : previousLanguage.tag) }
+         let intervals = PlexSkipMarkers.intervals(
+             from: [marker("credits", 2_600_000, 2_700_000), marker("credits", 2_760_000, 2_840_000, final: true)],
+             isMovie: false

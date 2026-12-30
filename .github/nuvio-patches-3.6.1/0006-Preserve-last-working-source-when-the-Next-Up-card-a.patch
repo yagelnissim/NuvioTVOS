@@ -1,0 +1,62 @@
+From dcfdcc3e149596aa252e504a86ce5e9eb909ac13 Mon Sep 17 00:00:00 2001
+From: yagelnissim <78303795+yagelnissim@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 02:06:13 +0200
+Subject: [PATCH 06/21] Preserve last working source when the Next Up card
+ appears
+
+---
+ .../Sources/ViewModels/PlayerViewModel.swift  | 39 +------------------
+ 1 file changed, 2 insertions(+), 37 deletions(-)
+
+diff --git a/tvosApp/NuvioTV/Sources/ViewModels/PlayerViewModel.swift b/tvosApp/NuvioTV/Sources/ViewModels/PlayerViewModel.swift
+index 6ec2cc05..aacfd7b4 100644
+--- a/tvosApp/NuvioTV/Sources/ViewModels/PlayerViewModel.swift
++++ b/tvosApp/NuvioTV/Sources/ViewModels/PlayerViewModel.swift
+@@ -10964,45 +10964,10 @@ class PlayerViewModel: ObservableObject {
+             ContinueWatchingDismissStore.clear(contentId: activeMeta.id)
+         }
+ 
+-        if shouldSaveNextUpProgress(at: progressTime), let nextEpisode {
+-            #if DEBUG
+-            print("[ContinueWatching][Player] shouldSaveNextUpProgress triggered for nextEpisode: S\(nextEpisode.season)E\(nextEpisode.episode)")
+-            #endif
+-            markWatchedIfNeeded()
+-            LastPlaybackStreamStore.remove(
+-                metaId: activeMeta.id,
+-                season: resolvedEpisodeNumbers?.season,
+-                episode: resolvedEpisodeNumbers?.episode,
+-                meta: activeMeta,
+-                profileId: WatchedStore.activeProfileId
+-            )
+-            if shouldSaveNuvioSyncProgress {
+-                // The card is up because this episode reached its ending, so
+-                // retire it in the ledger before suggesting the next one.
+-                ContinueWatchingStore.markPlaybackCompleted(
+-                    meta: activeMeta,
+-                    duration: progressTime.duration,
+-                    season: resolvedEpisodeNumbers?.season,
+-                    episode: resolvedEpisodeNumbers?.episode
+-                )
+-                ContinueWatchingStore.saveUpNext(
+-                    meta: activeMeta,
+-                    duration: progressTime.duration,
+-                    season: nextEpisode.season,
+-                    episode: nextEpisode.episode,
+-                    released: nextEpisode.released,
+-                    seedSeason: resolvedEpisodeNumbers?.season
+-                )
+-            }
+-            lastSavedProgressPosition = progressTime.current
+-            lastProgressSave = Date()
+-            NuvioSyncManager.current?.flushPendingPushes()
+-            return
+-        }
+-
+         let season = resolvedEpisodeNumbers?.season
+         let episode = resolvedEpisodeNumbers?.episode
+-        let completesPlayback = shouldMarkAsWatched(at: progressTime)
++        let upNextEpisode = shouldSaveNextUpProgress(at: progressTime) ? nextEpisode : nil
++        let completesPlayback = upNextEpisode != nil || shouldMarkAsWatched(at: progressTime)
+         #if DEBUG
+         print("[ContinueWatching][Player] completesPlayback=\(completesPlayback) (ep=\(epString))")
+         #endif

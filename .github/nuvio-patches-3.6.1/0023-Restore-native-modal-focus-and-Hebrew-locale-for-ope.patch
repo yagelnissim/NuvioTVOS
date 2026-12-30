@@ -1,0 +1,378 @@
+From 6a9a90e3de183cde9800f499a8c8cc6deea3ce2c Mon Sep 17 00:00:00 2001
+From: Nuvio Release Automation <actions@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 15:55:41 +0200
+Subject: [PATCH] Restore native modal focus and Hebrew locale for opening
+ sharing
+
+---
+ .../NuvioTV/Resources/AppLanguageCatalog.json | 38 +++++++++++++++++++
+ .../UI/Settings/OpeningSharingSheet.swift     | 25 ++++++++++--
+ 2 files changed, 60 insertions(+), 3 deletions(-)
+
+diff --git a/tvosApp/NuvioTV/Resources/AppLanguageCatalog.json b/tvosApp/NuvioTV/Resources/AppLanguageCatalog.json
+index 2ee7f2ba..f8cd2a15 100644
+--- a/tvosApp/NuvioTV/Resources/AppLanguageCatalog.json
++++ b/tvosApp/NuvioTV/Resources/AppLanguageCatalog.json
+@@ -4816,6 +4816,7 @@
+     "tvos_share_openings_account": "شارك مع GitHub",
+     "tvos_share_openings_github": "تحتفظ التحميلات المجهولة بمعرف عشوائي وعنوان IP مجزأ بشكل خاص لمنع البريد العشوائي. GitHub يتم الوثوق بالتحميلات أولاً (سيكون اسم المستخدم الخاص بك عامًا).",
+     "tvos_share_openings_how": "Nuvio وجد بداية أو نهاية في هذه الحلقة. قم بمشاركة الطوابع الزمنية حتى يحصل المستخدمون الآخرون على زر التخطي على الفور.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "لا تشارك",
+     "tvos_share_openings_on": "مشاركة مجهولة",
+     "tvos_share_openings_title": "ساعد الجميع على تخطي الفتحات",
+@@ -9815,6 +9816,7 @@
+     "tvos_share_openings_account": "Споделете с GitHub",
+     "tvos_share_openings_github": "Анонимните качвания запазват произволен идентификатор и хеширан IP частно, за да блокират спама. Качванията GitHub се доверяват първо (потребителското ви име ще бъде публично).",
+     "tvos_share_openings_how": "Nuvio намери начало или край в този епизод. Споделете клеймото за време, така че другите потребители да получат незабавно бутона за пропускане.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Не споделяйте",
+     "tvos_share_openings_on": "Споделете анонимно",
+     "tvos_share_openings_title": "Помогнете на всички да пропуснат отваряне",
+@@ -14814,6 +14816,7 @@
+     "tvos_share_openings_account": "GitHub এর সাথে শেয়ার করুন",
+     "tvos_share_openings_github": "বেনামী আপলোড স্প্যাম ব্লক করতে ব্যক্তিগতভাবে একটি র্যান্ডম আইডি এবং হ্যাশ আইপি রাখে। GitHub আপলোডগুলি প্রথমে বিশ্বস্ত (আপনার ব্যবহারকারীর নাম সর্বজনীন হবে)।",
+     "tvos_share_openings_how": "Nuvio এই পর্বে একটি শুরু বা শেষ পাওয়া গেছে। টাইমস্ট্যাম্প শেয়ার করুন যাতে অন্য ব্যবহারকারীরা এখনই স্কিপ বোতামটি পান।",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "শেয়ার করবেন না",
+     "tvos_share_openings_on": "বেনামে শেয়ার করুন",
+     "tvos_share_openings_title": "খোলা এড়িয়ে যেতে সবাইকে সাহায্য করুন",
+@@ -19813,6 +19816,7 @@
+     "tvos_share_openings_account": "Podijeli sa GitHub",
+     "tvos_share_openings_github": "Anonimna otpremanja zadržavaju nasumični ID i privatno heširani IP kako bi blokirali neželjenu poštu. GitHub otpremanja su najprije pouzdana (vaše korisničko ime će biti javno).",
+     "tvos_share_openings_how": "Nuvio je pronašao početak ili završetak u ovoj epizodi. Podijelite vremenske oznake kako bi drugi korisnici odmah dobili dugme Preskoči.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Nemoj dijeliti",
+     "tvos_share_openings_on": "Podijelite anonimno",
+     "tvos_share_openings_title": "Pomozite svima da preskoče otvaranje",
+@@ -24812,6 +24816,7 @@
+     "tvos_share_openings_account": "Sdílet s GitHub",
+     "tvos_share_openings_github": "Anonymní nahrávání uchovávají náhodné ID a soukromou hašovanou IP za účelem blokování spamu. GitHub uploady jsou nejdříve důvěryhodné (vaše uživatelské jméno bude veřejné).",
+     "tvos_share_openings_how": "Nuvio našel začátek nebo konec této epizody. Sdílejte časová razítka, aby ostatní uživatelé okamžitě dostali tlačítko Přeskočit.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Nesdílejte",
+     "tvos_share_openings_on": "Sdílejte anonymně",
+     "tvos_share_openings_title": "Pomozte všem přeskočit otvory",
+@@ -29811,6 +29816,7 @@
+     "tvos_share_openings_account": "Del med GitHub",
+     "tvos_share_openings_github": "Anonyme uploads holder et tilfældigt ID og hashed IP privat for at blokere spam. GitHub uploads er tillid først (dit brugernavn vil være offentligt).",
+     "tvos_share_openings_how": "Nuvio fandt en åbning eller slutning i denne episode. Del tidsstemplerne, så andre brugere får knappen Spring over med det samme.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Del ikke",
+     "tvos_share_openings_on": "Del anonymt",
+     "tvos_share_openings_title": "Hjælp alle med at springe åbninger over",
+@@ -34810,6 +34816,7 @@
+     "tvos_share_openings_account": "Teilen mit GitHub",
+     "tvos_share_openings_github": "Bei anonymen Uploads werden eine zufällige ID und eine gehashte IP privat gespeichert, um Spam zu blockieren. GitHub-Uploads werden zuerst vertrauenswürdig (Ihr Benutzername ist öffentlich).",
+     "tvos_share_openings_how": "Nuvio hat in dieser Episode eine Eröffnung oder ein Ende gefunden. Teilen Sie die Zeitstempel, damit andere Benutzer sofort die Schaltfläche „Überspringen“ erhalten.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Nicht teilen",
+     "tvos_share_openings_on": "Anonym teilen",
+     "tvos_share_openings_title": "Helfen Sie allen, offene Stellen zu überspringen",
+@@ -39809,6 +39816,7 @@
+     "tvos_share_openings_account": "Κοινή χρήση με GitHub",
+     "tvos_share_openings_github": "Οι ανώνυμες μεταφορτώσεις διατηρούν ένα τυχαίο αναγνωριστικό και μια κατακερματισμένη IP ιδιωτικά για τον αποκλεισμό ανεπιθύμητων μηνυμάτων. Οι μεταφορτώσεις GitHub είναι αξιόπιστες πρώτα (το όνομα χρήστη σας θα είναι δημόσιο).",
+     "tvos_share_openings_how": "Το Nuvio βρήκε άνοιγμα ή τέλος σε αυτό το επεισόδιο. Μοιραστείτε τις χρονικές σημάνσεις, ώστε άλλοι χρήστες να λάβουν αμέσως το κουμπί Παράλειψη.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Μην μοιράζεστε",
+     "tvos_share_openings_on": "Μοιραστείτε ανώνυμα",
+     "tvos_share_openings_title": "Βοηθήστε όλους να παραλείψουν τα ανοίγματα",
+@@ -44809,6 +44817,7 @@
+     "tvos_share_openings_account": "Share with GitHub",
+     "tvos_share_openings_github": "Anonymous uploads keep a random ID and hashed IP privately to block spam. GitHub uploads are trusted first (your username will be public).",
+     "tvos_share_openings_how": "Nuvio found an opening or ending in this episode. Share the timestamps so other users get the Skip button right away.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Don't Share",
+     "tvos_share_openings_on": "Share Anonymously",
+     "tvos_share_openings_title": "Help Everyone Skip Openings",
+@@ -49808,6 +49817,7 @@
+     "tvos_share_openings_account": "Compartir con GitHub",
+     "tvos_share_openings_github": "Las cargas anónimas mantienen una identificación aleatoria y una IP con hash de forma privada para bloquear el spam. Las cargas de GitHub son ​​de confianza primero (tu nombre de usuario será público).",
+     "tvos_share_openings_how": "Nuvio encontró una apertura o un final en este episodio. Comparta las marcas de tiempo para que otros usuarios obtengan el botón Omitir de inmediato.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "No compartir",
+     "tvos_share_openings_on": "Compartir de forma anónima",
+     "tvos_share_openings_title": "Ayude a todos a saltarse las vacantes",
+@@ -54807,6 +54817,7 @@
+     "tvos_share_openings_account": "Compartir con GitHub",
+     "tvos_share_openings_github": "Las cargas anónimas mantienen una identificación aleatoria y una IP con hash de forma privada para bloquear el spam. Las cargas de GitHub son ​​de confianza primero (tu nombre de usuario será público).",
+     "tvos_share_openings_how": "Nuvio encontró una apertura o un final en este episodio. Comparta las marcas de tiempo para que otros usuarios obtengan el botón Omitir de inmediato.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "No compartir",
+     "tvos_share_openings_on": "Compartir de forma anónima",
+     "tvos_share_openings_title": "Ayude a todos a saltarse las vacantes",
+@@ -59806,6 +59817,7 @@
+     "tvos_share_openings_account": "Partager avec GitHub",
+     "tvos_share_openings_github": "Les téléchargements anonymes conservent un identifiant aléatoire et une adresse IP hachée en privé pour bloquer le spam. Les téléchargements GitHub sont approuvés en premier (votre nom d'utilisateur sera public).",
+     "tvos_share_openings_how": "Nuvio a trouvé une ouverture ou une fin dans cet épisode. Partagez les horodatages afin que les autres utilisateurs obtiennent immédiatement le bouton Ignorer.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Ne partagez pas",
+     "tvos_share_openings_on": "Partager de manière anonyme",
+     "tvos_share_openings_title": "Aidez tout le monde à sauter les ouvertures",
+@@ -64806,6 +64818,7 @@
+     "tvos_share_openings_account": "שתף עם GitHub",
+     "tvos_share_openings_github": "העלאות אנונימיות שומרות מזהה אקראי ו-IP מגובב באופן פרטי כדי לחסום דואר זבל. העלאות GitHub מהימנות תחילה (שם המשתמש שלך יהיה ציבורי).",
+     "tvos_share_openings_how": "Nuvio מצא פתיחה או סיום בפרק הזה. שתף את חותמות הזמן כדי שמשתמשים אחרים יקבלו את כפתור הדלג מיד.",
++    "tvos_share_openings_how_update": "Nuvio מזהה כעת פתיחים וקטעי סיום לפי הצליל, כך שכפתורי הדילוג מותאמים לכל גרסה. אפשר לשתף את חותמות הזמן שזוהו כדי שגם משתמשים אחרים יקבלו אותן מיד.",
+     "tvos_share_openings_off": "אל תשתף",
+     "tvos_share_openings_on": "שתף בעילום שם",
+     "tvos_share_openings_title": "עזרו לכולם לדלג על פתחים",
+@@ -69805,6 +69818,7 @@
+     "tvos_share_openings_account": "GitHub के साथ साझा करें",
+     "tvos_share_openings_github": "अनाम अपलोड स्पैम को रोकने के लिए निजी तौर पर एक यादृच्छिक आईडी और हैशेड आईपी रखते हैं। GitHub अपलोड पर पहले भरोसा किया जाता है (आपका उपयोगकर्ता नाम सार्वजनिक होगा)।",
+     "tvos_share_openings_how": "Nuvio को इस एपिसोड में एक शुरुआत या अंत मिला। टाइमस्टैम्प साझा करें ताकि अन्य उपयोगकर्ताओं को तुरंत स्किप बटन मिल जाए।",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "साझा न करें",
+     "tvos_share_openings_on": "गुमनाम रूप से साझा करें",
+     "tvos_share_openings_title": "उद्घाटन छोड़ने में हर किसी की मदद करें",
+@@ -74804,6 +74818,7 @@
+     "tvos_share_openings_account": "Podijeli sa GitHub",
+     "tvos_share_openings_github": "Anonimni prijenosi čuvaju nasumični ID i raspršeni IP privatno radi blokiranja neželjene pošte. GitHub prijenosi su prvi pouzdani (vaše korisničko ime će biti javno).",
+     "tvos_share_openings_how": "Nuvio je pronašao početak ili kraj ove epizode. Podijelite vremenske oznake kako bi drugi korisnici odmah dobili gumb Preskoči.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Nemoj dijeliti",
+     "tvos_share_openings_on": "Dijeli anonimno",
+     "tvos_share_openings_title": "Pomozite svima da preskoče otvaranja",
+@@ -79803,6 +79818,7 @@
+     "tvos_share_openings_account": "Megosztás a következővel: GitHub",
+     "tvos_share_openings_github": "A névtelen feltöltések véletlenszerű azonosítót és kivonatolt IP-címet tárolnak privát módon a spam blokkolása érdekében. A GitHub feltöltések először megbízhatóak (felhasználóneved nyilvános lesz).",
+     "tvos_share_openings_how": "Nuvio talált egy kezdő vagy egy befejezést ebben az epizódban. Ossza meg az időbélyegeket, hogy a többi felhasználó azonnal megkapja a Kihagyás gombot.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Ne oszd meg",
+     "tvos_share_openings_on": "Oszd meg Névtelenül",
+     "tvos_share_openings_title": "Segítsen mindenkinek kihagyni a nyitásokat",
+@@ -84802,6 +84818,7 @@
+     "tvos_share_openings_account": "Bagikan dengan GitHub",
+     "tvos_share_openings_github": "Unggahan anonim menyimpan ID acak dan IP hash secara pribadi untuk memblokir spam. GitHub unggahan dipercaya terlebih dahulu (nama pengguna Anda akan bersifat publik).",
+     "tvos_share_openings_how": "Nuvio menemukan pembukaan atau akhir di episode ini. Bagikan stempel waktu agar pengguna lain langsung mendapatkan tombol Lewati.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Jangan Bagikan",
+     "tvos_share_openings_on": "Bagikan Secara Anonim",
+     "tvos_share_openings_title": "Bantu Semua Orang Melewati Pembukaan",
+@@ -89801,6 +89818,7 @@
+     "tvos_share_openings_account": "Condividi con GitHub",
+     "tvos_share_openings_github": "I caricamenti anonimi mantengono un ID casuale e un IP sottoposto ad hashing in privato per bloccare lo spam. I caricamenti GitHub sono considerati attendibili per primi (il tuo nome utente sarà pubblico).",
+     "tvos_share_openings_how": "Nuvio ha trovato un'apertura o una fine in questo episodio. Condividi i timestamp in modo che altri utenti ottengano subito il pulsante Salta.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Non condividere",
+     "tvos_share_openings_on": "Condividi in modo anonimo",
+     "tvos_share_openings_title": "Aiuta tutti a saltare le aperture",
+@@ -94800,6 +94818,7 @@
+     "tvos_share_openings_account": "GitHub と共有する",
+     "tvos_share_openings_github": "匿名アップロードでは、スパムをブロックするために、ランダムな ID とハッシュされた IP が非公開で保持されます。 GitHub のアップロードが最初に信頼されます (ユーザー名は公開されます)。",
+     "tvos_share_openings_how": "Nuvio はこのエピソードのオープニングまたはエンディングを見つけました。タイムスタンプを共有すると、他のユーザーがすぐに [スキップ] ボタンを押せるようになります。",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "共有しないでください",
+     "tvos_share_openings_on": "匿名で共有する",
+     "tvos_share_openings_title": "全員がオープニングをスキップできるようにする",
+@@ -99799,6 +99818,7 @@
+     "tvos_share_openings_account": "Bendrinti su GitHub",
+     "tvos_share_openings_github": "Anoniminiai įkėlimai išlaiko atsitiktinį ID ir privatų IP maišą, kad blokuotų šlamštą. GitHub įkėlimai pirmiausia yra patikimi (jūsų naudotojo vardas bus viešas).",
+     "tvos_share_openings_how": "Nuvio rado šio epizodo pradžią arba pabaigą. Bendrinkite laiko žymes, kad kiti vartotojai iš karto gautų mygtuką Praleisti.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Nesidalinkite",
+     "tvos_share_openings_on": "Dalintis anonimiškai",
+     "tvos_share_openings_title": "Padėkite visiems praleisti atidarymus",
+@@ -104798,6 +104818,7 @@
+     "tvos_share_openings_account": "Deel met GitHub",
+     "tvos_share_openings_github": "Anonieme uploads behouden een willekeurige ID en een gehasht IP-adres om spam te blokkeren. GitHub uploads worden eerst vertrouwd (uw gebruikersnaam is openbaar).",
+     "tvos_share_openings_how": "Nuvio heeft een opening of einde gevonden in deze aflevering. Deel de tijdstempels zodat andere gebruikers meteen de knop Overslaan kunnen gebruiken.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Deel niet",
+     "tvos_share_openings_on": "Anoniem delen",
+     "tvos_share_openings_title": "Help iedereen openingen overslaan",
+@@ -109797,6 +109818,7 @@
+     "tvos_share_openings_account": "Del med GitHub",
+     "tvos_share_openings_github": "Anonyme opplastinger holder en tilfeldig ID og hashet IP privat for å blokkere spam. GitHub opplastinger er klarert først (brukernavnet ditt vil være offentlig).",
+     "tvos_share_openings_how": "Nuvio fant en åpning eller slutt i denne episoden. Del tidsstemplene slik at andre brukere får Hopp over-knappen med en gang.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Ikke del",
+     "tvos_share_openings_on": "Del anonymt",
+     "tvos_share_openings_title": "Hjelp alle å hoppe over åpninger",
+@@ -114796,6 +114818,7 @@
+     "tvos_share_openings_account": "Udostępnij GitHub",
+     "tvos_share_openings_github": "Przesyłane anonimowo zachowują losowy identyfikator i zaszyfrowany adres IP, aby blokować spam. Przesyłane pliki GitHub są zaufane w pierwszej kolejności (Twoja nazwa użytkownika będzie publiczna).",
+     "tvos_share_openings_how": "Nuvio znalazł początek lub zakończenie w tym odcinku. Udostępnij znaczniki czasu, aby inni użytkownicy od razu otrzymali przycisk Pomiń.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Nie udostępniaj",
+     "tvos_share_openings_on": "Udostępnij anonimowo",
+     "tvos_share_openings_title": "Pomóż wszystkim ominąć otwarcia",
+@@ -119795,6 +119818,7 @@
+     "tvos_share_openings_account": "Compartilhe com GitHub",
+     "tvos_share_openings_github": "Os uploads anônimos mantêm um ID aleatório e um IP com hash privado para bloquear spam. Os uploads de GitHub são confiáveis ​​primeiro (seu nome de usuário será público).",
+     "tvos_share_openings_how": "Nuvio encontrou uma abertura ou final neste episódio. Compartilhe os carimbos de data/hora para que outros usuários obtenham o botão Ignorar imediatamente.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Não compartilhe",
+     "tvos_share_openings_on": "Compartilhe anonimamente",
+     "tvos_share_openings_title": "Ajude todos a pular vagas",
+@@ -124794,6 +124818,7 @@
+     "tvos_share_openings_account": "Partilhar com GitHub",
+     "tvos_share_openings_github": "Os carregamentos anónimos mantêm um ID aleatório e um IP com hash privado para bloquear o spam. Os carregamentos de GitHub são fidedignos primeiro (o seu nome de utilizador será público).",
+     "tvos_share_openings_how": "Nuvio encontrou uma abertura ou final neste episódio. Partilhe os carimbos de data/hora para que outros utilizadores obtenham o botão Ignorar imediatamente.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Não partilhe",
+     "tvos_share_openings_on": "Compartilhe anonimamente",
+     "tvos_share_openings_title": "Ajude todos a saltar vagas",
+@@ -129793,6 +129818,7 @@
+     "tvos_share_openings_account": "Distribuie cu GitHub",
+     "tvos_share_openings_github": "Încărcările anonime păstrează un ID aleatoriu și IP-ul hashing în mod privat pentru a bloca spamul. Încărcările GitHub sunt de încredere mai întâi (numele dvs. de utilizator va fi public).",
+     "tvos_share_openings_how": "Nuvio a găsit o deschidere sau un final în acest episod. Partajați marcajele de timp, astfel încât alți utilizatori să primească imediat butonul Omiteți.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Nu distribui",
+     "tvos_share_openings_on": "Distribuie anonim",
+     "tvos_share_openings_title": "Ajută-i pe toți să sari peste deschideri",
+@@ -134792,6 +134818,7 @@
+     "tvos_share_openings_account": "Поделиться с GitHub",
+     "tvos_share_openings_github": "При анонимных загрузках случайный идентификатор и хешированный IP-адрес сохраняются в частном порядке для блокировки спама. Загрузкам GitHub доверяют в первую очередь (ваше имя пользователя будет общедоступным).",
+     "tvos_share_openings_how": "Nuvio нашел начало или конец этого эпизода. Поделитесь временными метками, чтобы другие пользователи сразу же получили кнопку «Пропустить».",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Не делиться",
+     "tvos_share_openings_on": "Поделиться анонимно",
+     "tvos_share_openings_title": "Помогите всем пропустить открытия",
+@@ -139791,6 +139818,7 @@
+     "tvos_share_openings_account": "Zdieľať s GitHub",
+     "tvos_share_openings_github": "Anonymné nahrávania uchovávajú náhodné ID a súkromne hašovanú IP, aby blokovali spam. GitHub nahrávania sú najskôr dôveryhodné (vaše používateľské meno bude verejné).",
+     "tvos_share_openings_how": "Nuvio našiel začiatok alebo koniec tejto epizódy. Zdieľajte časové pečiatky, aby ostatní používatelia okamžite dostali tlačidlo Preskočiť.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Nezdieľať",
+     "tvos_share_openings_on": "Zdieľať anonymne",
+     "tvos_share_openings_title": "Pomôžte všetkým preskočiť otvory",
+@@ -144790,6 +144818,7 @@
+     "tvos_share_openings_account": "Deli z GitHub",
+     "tvos_share_openings_github": "Anonimna nalaganja zasebno hranijo naključni ID in zgoščeni IP, da blokirajo neželeno pošto. GitHub prenosi so najprej zaupanja vredni (vaše uporabniško ime bo javno).",
+     "tvos_share_openings_how": "Nuvio je našel začetek ali konec te epizode. Delite časovne žige, da drugi uporabniki takoj dobijo gumb Preskoči.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Ne deli",
+     "tvos_share_openings_on": "Deli anonimno",
+     "tvos_share_openings_title": "Pomagajte vsem preskočiti odprtja",
+@@ -149789,6 +149818,7 @@
+     "tvos_share_openings_account": "Ndaje me GitHub",
+     "tvos_share_openings_github": "Ngarkimet anonime mbajnë një ID të rastësishme dhe IP të hashuar privatisht për të bllokuar mesazhet e padëshiruara. Ngarkimet GitHub janë të besuara së pari (emri juaj i përdoruesit do të jetë publik).",
+     "tvos_share_openings_how": "Nuvio gjeti një hapje ose përfundim në këtë episod. Ndani vulat kohore që përdoruesit e tjerë të marrin butonin Kapërce menjëherë.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Mos Ndani",
+     "tvos_share_openings_on": "Ndani në mënyrë anonime",
+     "tvos_share_openings_title": "Ndihmoni të gjithë të kapërcejnë hapjet",
+@@ -154788,6 +154818,7 @@
+     "tvos_share_openings_account": "Deli sa GitHub",
+     "tvos_share_openings_github": "Anonimna otpremanja čuvaju nasumični ID i privatno heširanu IP adresu kako bi blokirali neželjenu poštu. GitHub otpremanja su prva pouzdana (vaše korisničko ime će biti javno).",
+     "tvos_share_openings_how": "Nuvio je pronašao početak ili završetak u ovoj epizodi. Delite vremenske oznake tako da drugi korisnici odmah dobiju dugme Preskoči.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Ne deli",
+     "tvos_share_openings_on": "Deli anonimno",
+     "tvos_share_openings_title": "Pomozite svima da preskoče otvaranje",
+@@ -159787,6 +159818,7 @@
+     "tvos_share_openings_account": "Dela med GitHub",
+     "tvos_share_openings_github": "Anonyma uppladdningar håller ett slumpmässigt ID och hashad IP privat för att blockera spam. GitHub uppladdningar är betrodda först (ditt användarnamn kommer att vara offentligt).",
+     "tvos_share_openings_how": "Nuvio hittade en öppning eller avslutning i det här avsnittet. Dela tidsstämplarna så att andra användare får knappen Hoppa över direkt.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Dela inte",
+     "tvos_share_openings_on": "Dela anonymt",
+     "tvos_share_openings_title": "Hjälp alla att hoppa över öppningar",
+@@ -164786,6 +164818,7 @@
+     "tvos_share_openings_account": "GitHub உடன் பகிர்",
+     "tvos_share_openings_github": "அநாமதேய பதிவேற்றங்கள் ரேண்டம் ஐடியை வைத்திருக்கின்றன மற்றும் ஸ்பேமைத் தடுக்க ஐபியை தனிப்பட்ட முறையில் ஹேஷ் செய்யும். GitHub பதிவேற்றங்கள் முதலில் நம்பகமானவை (உங்கள் பயனர் பெயர் பொதுவில் இருக்கும்).",
+     "tvos_share_openings_how": "Nuvio இந்த எபிசோடில் ஒரு ஆரம்பம் அல்லது முடிவைக் கண்டறிந்தது. நேர முத்திரைகளைப் பகிரவும், இதனால் மற்ற பயனர்கள் உடனடியாக தவிர் பொத்தானைப் பெறுவார்கள்.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "பகிர வேண்டாம்",
+     "tvos_share_openings_on": "அநாமதேயமாக பகிரவும்",
+     "tvos_share_openings_title": "திறப்புகளைத் தவிர்க்க அனைவருக்கும் உதவுங்கள்",
+@@ -169785,6 +169818,7 @@
+     "tvos_share_openings_account": "GitHub ile paylaş",
+     "tvos_share_openings_github": "Anonim yüklemeler, spam'i engellemek için rastgele bir kimlik ve karma IP'yi özel olarak tutar. İlk önce GitHub yüklemelere güvenilir (kullanıcı adınız herkese açık olacaktır).",
+     "tvos_share_openings_how": "Nuvio bu bölümde bir açılış veya bitiş buldu. Diğer kullanıcıların Atla düğmesini hemen kullanabilmesi için zaman damgalarını paylaşın.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Paylaşma",
+     "tvos_share_openings_on": "Anonim Olarak Paylaş",
+     "tvos_share_openings_title": "Herkesin Açılışları Atlamasına Yardım Edin",
+@@ -174784,6 +174818,7 @@
+     "tvos_share_openings_account": "Поділитися з GitHub",
+     "tvos_share_openings_github": "Анонімні завантаження зберігають випадковий ідентифікатор та хешовану IP-адресу, щоб блокувати спам. Завантаження GitHub перш за все довіряються (ваше ім’я користувача буде відкритим для всіх).",
+     "tvos_share_openings_how": "Nuvio знайшов початок або кінцівку в цьому епізоді. Поділіться мітками часу, щоб інші користувачі одразу отримали кнопку «Пропустити».",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Не ділитися",
+     "tvos_share_openings_on": "Поділіться анонімно",
+     "tvos_share_openings_title": "Допоможіть усім пропустити відкриття",
+@@ -179783,6 +179818,7 @@
+     "tvos_share_openings_account": "Chia sẻ với GitHub",
+     "tvos_share_openings_github": "Các nội dung tải lên ẩn danh giữ ID ngẫu nhiên và IP được băm riêng tư để chặn thư rác. Các video tải lên GitHub được tin cậy trước tiên (tên người dùng của bạn sẽ được công khai).",
+     "tvos_share_openings_how": "Nuvio đã tìm thấy phần mở đầu hoặc phần kết thúc trong tập này. Chia sẻ dấu thời gian để những người dùng khác nhận được nút Bỏ qua ngay.",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "Đừng chia sẻ",
+     "tvos_share_openings_on": "Chia sẻ ẩn danh",
+     "tvos_share_openings_title": "Giúp mọi người bỏ qua phần mở đầu",
+@@ -184782,6 +184818,7 @@
+     "tvos_share_openings_account": "使用 GitHub 分享",
+     "tvos_share_openings_github": "匿名上传会私下保存随机 ID 和哈希后的 IP 以防止垃圾提交；GitHub 上传优先受信任（你的用户名将会公开）。",
+     "tvos_share_openings_how": "Nuvio 在此集中识别出了片头或片尾。分享时间戳后，其他用户就能立即看到“跳过”按钮。",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "不分享",
+     "tvos_share_openings_on": "匿名分享",
+     "tvos_share_openings_title": "帮助大家跳过片头",
+@@ -189781,6 +189818,7 @@
+     "tvos_share_openings_account": "與GitHub分享",
+     "tvos_share_openings_github": "匿名上傳會私下保留隨機 ID 和雜湊 IP 以阻止垃圾郵件。 GitHub 上傳的內容首先受到信任（您的使用者名稱將會公開）。",
+     "tvos_share_openings_how": "Nuvio 在這一集中找到了開頭或結尾。共享時間戳，以便其他用戶立即獲得「跳過」按鈕。",
++    "tvos_share_openings_how_update": "Nuvio now recognizes openings and endings by sound so Skip buttons fit every release. Share the timestamps it finds so other users get them right away.",
+     "tvos_share_openings_off": "不要分享",
+     "tvos_share_openings_on": "匿名分享",
+     "tvos_share_openings_title": "幫助每個人跳過空缺",
+diff --git a/tvosApp/NuvioTV/Sources/UI/Settings/OpeningSharingSheet.swift b/tvosApp/NuvioTV/Sources/UI/Settings/OpeningSharingSheet.swift
+index 53921bf6..72d9cf86 100644
+--- a/tvosApp/NuvioTV/Sources/UI/Settings/OpeningSharingSheet.swift
++++ b/tvosApp/NuvioTV/Sources/UI/Settings/OpeningSharingSheet.swift
+@@ -8,6 +8,8 @@ struct OpeningSharingSheet: View {
+     @Environment(\.dismiss) private var dismiss
+     @State private var signsIn = false
+     @FocusState private var isOnFocused: Bool
++    @FocusState private var isAccountFocused: Bool
++    @FocusState private var isOffFocused: Bool
+ 
+     private let profile = ProfileSettings.activeProfileScope
+ 
+@@ -29,6 +31,9 @@ struct OpeningSharingSheet: View {
+         }
+         // From the sign-in back to the question.
+         .onExitCommand { if signsIn, isChoice { signsIn = false } else { dismiss() } }
++        // Sheets attached outside the app locale modifier need the same focus
++        // geometry and selected locale as the view that presented them.
++        .appliesAppLocale()
+     }
+ 
+     private var question: some View {
+@@ -61,10 +66,10 @@ struct OpeningSharingSheet: View {
+                     OpeningShare.start(for: profile, anonymously: true)
+                     dismiss()
+                 }
+-                ProviderLoginGlassButton(title: L10n.string("tvos_share_openings_account", fallback: "Share with GitHub"), isPrimary: false) {
++                ProviderLoginGlassButton(title: L10n.string("tvos_share_openings_account", fallback: "Share with GitHub"), isPrimary: false, focusBinding: $isAccountFocused) {
+                     signsIn = true
+                 }
+-                ProviderLoginGlassButton(title: L10n.string("tvos_share_openings_off", fallback: "Don't Share"), isPrimary: false) {
++                ProviderLoginGlassButton(title: L10n.string("tvos_share_openings_off", fallback: "Don't Share"), isPrimary: false, focusBinding: $isOffFocused) {
+                     ProfileSettings.store(for: profile).set(true, forKey: SettingsKey.askedToShareOpenings)
+                     OpeningShare.stop(for: profile)
+                     dismiss()
+@@ -74,7 +79,21 @@ struct OpeningSharingSheet: View {
+         .frame(width: 1100)
+         .padding(.horizontal, 88)
+         .padding(.vertical, 56)
+-        .onAppear { isOnFocused = true }
++        .focusSection()
++        // Set focus only, never consent. Prefer the non-sharing action on
++        // first appearance and wait for the modal's native focus environment.
++        .defaultFocus($isOffFocused, true, priority: .userInitiated)
++        .task {
++            await Task.yield()
++            for delay in [0, 60, 180, 350] {
++                if delay > 0 {
++                    try? await Task.sleep(for: .milliseconds(delay))
++                }
++                guard !Task.isCancelled else { return }
++                if isOnFocused || isAccountFocused || isOffFocused { return }
++                isOffFocused = true
++            }
++        }
+     }
+ 
+     private func message(_ text: String, opacity: Double = 0.62) -> some View {

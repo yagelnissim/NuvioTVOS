@@ -1,0 +1,33 @@
+From 1f5036bb09effdaa2f81af17f88be937bcc5ec4d Mon Sep 17 00:00:00 2001
+From: Nuvio Release Automation <actions@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 15:24:26 +0200
+Subject: [PATCH] Resolve opening-sharing privacy question with remote before
+ Hebrew navigation tests
+
+---
+ tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift b/tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift
+index 4a588234..3f3b5bc0 100644
+--- a/tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift
++++ b/tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift
+@@ -174,6 +174,18 @@ final class HebrewNavigationUITests: XCTestCase {
+             "-announcementsEnabled", "NO"
+         ]
+         app.launch()
++        // Upstream 3.6.1 presents an opening-sharing privacy question on Home
++        // for a new profile. Resolve it using the real remote (never opt in to
++        // sharing), then keep every navigation and focus assertion unchanged.
++        let homePoster = app.buttons.matching(NSPredicate(
++            format: "identifier BEGINSWITH %@", "poster-card-movie_top"
++        )).firstMatch
++        XCTAssertTrue(homePoster.waitForExistence(timeout: 45), "Home catalog must load")
++        let declineSharing = app.buttons["אל תשתף"]
++        if declineSharing.waitForExistence(timeout: 10) {
++            selectTVElement(declineSharing, in: app)
++            XCTAssertTrue(declineSharing.waitForNonExistence(timeout: 8), "Privacy question must close")
++        }
+         return app
+     }
+ 

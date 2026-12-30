@@ -1,6 +1,6 @@
 # Patched tvOS releases
 
-The workflow on `main` checks published GitHub releases in `bobsupra/NuvioTVOS` each hour at minute 23 UTC. The feed starts at 3.5.8, the first upstream release after the existing patched 3.5.7 checkout. It applies the numbered patches to the exact upstream tag. Conflicts fail the candidate and appear in the Actions log.
+The workflow on `main` checks published GitHub releases in `bobsupra/NuvioTVOS` each hour at minute 23 UTC. The feed starts at 3.5.8, the first upstream release after the existing patched 3.5.7 checkout. It applies the numbered patches to the exact upstream tag. Conflicts fail the candidate and appear in the Actions log. Versions below 3.6.1 use the original patch stack; versions at or above 3.6.1 select the adapted stack. Future upstream conflicts still fail the candidate rather than publishing an unverified update.
 
 The build runs the tvOS unit suite, including last-source reuse tests, and dedicated Hebrew remote UI tests on an Apple TV simulator. The UI tests cover Home, the sidebar, Details, and both Search layouts. The smoke tests use the guest catalog and need working catalog/search services. Profiles, plugin-specific screens, IPTV and physical-device playback require their own fixtures to be exercised.
 

@@ -1,0 +1,33 @@
+From 44e47559910e2679523c9a8a4d05c0ea5447f8a1 Mon Sep 17 00:00:00 2001
+From: yagelnissim <78303795+yagelnissim@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 18:14:56 +0200
+Subject: [PATCH 04/21] Preserve last working link after movie or episode
+ completion when opted in
+
+---
+ tvosApp/NuvioTV/Sources/ViewModels/PlayerViewModel.swift | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/tvosApp/NuvioTV/Sources/ViewModels/PlayerViewModel.swift b/tvosApp/NuvioTV/Sources/ViewModels/PlayerViewModel.swift
+index 80f4c127..6ec2cc05 100644
+--- a/tvosApp/NuvioTV/Sources/ViewModels/PlayerViewModel.swift
++++ b/tvosApp/NuvioTV/Sources/ViewModels/PlayerViewModel.swift
+@@ -11015,7 +11015,8 @@ class PlayerViewModel: ObservableObject {
+             && WatchProgressLedger.record(contentId: activeMeta.id, season: season, episode: episode)
+                 .map(WatchProgressLedger.isComplete) == true
+         if isQuietHeartbeat { ProgressAnnouncements.beginHolding() }
+-        if !completesPlayback && !usesWatchPartySharedSource {
++        let keepLastLink = LastPlaybackStreamStore.keepsLinkUntilFailure(profileId: WatchedStore.activeProfileId)
++        if (!completesPlayback || keepLastLink) && !usesWatchPartySharedSource {
+             LastPlaybackStreamStore.save(
+                 metaId: activeMeta.id,
+                 url: activeStreamURL,
+@@ -11026,7 +11027,7 @@ class PlayerViewModel: ObservableObject {
+                 meta: activeMeta,
+                 profileId: WatchedStore.activeProfileId
+             )
+-        } else if completesPlayback {
++        } else if completesPlayback && !keepLastLink {
+             LastPlaybackStreamStore.remove(
+                 metaId: activeMeta.id,
+                 season: season,

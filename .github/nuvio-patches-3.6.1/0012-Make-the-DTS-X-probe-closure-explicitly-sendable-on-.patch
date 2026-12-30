@@ -1,0 +1,23 @@
+From e2474079690fd4c6507ca5c377c3f56fb4a0f8d6 Mon Sep 17 00:00:00 2001
+From: Nuvio Release Automation <actions@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 17:50:46 +0200
+Subject: [PATCH 12/21] Make the DTS-X probe closure explicitly sendable on
+ Xcode 26.3
+
+---
+ .../AetherEngine/Audio/SoftwareAudioProducerFactory.swift       | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/Vendor/AetherEngine/Sources/AetherEngine/Audio/SoftwareAudioProducerFactory.swift b/Vendor/AetherEngine/Sources/AetherEngine/Audio/SoftwareAudioProducerFactory.swift
+index f1a1563a..aab6cdac 100644
+--- a/Vendor/AetherEngine/Sources/AetherEngine/Audio/SoftwareAudioProducerFactory.swift
++++ b/Vendor/AetherEngine/Sources/AetherEngine/Audio/SoftwareAudioProducerFactory.swift
+@@ -237,7 +237,7 @@ struct SoftwareAudioProducerFactory {
+                 let dtsx = try DTSXObjectAudioDecoder()
+                 // The detached task is the only user of the decoder until it returns.
+                 nonisolated(unsafe) let verdictDecoder = dtsx
+-                let verdict = await BlockingWork.detached(priority: .userInitiated) {
++                let verdict = await BlockingWork.detached(priority: .userInitiated) { @Sendable in
+                     HLSVideoEngine.dtsxVerdict(decoder: verdictDecoder, demuxer: dem, streamIndex: streamIndex)
+                 }.value
+                 guard !isStopped(), !Task.isCancelled else { return nil }

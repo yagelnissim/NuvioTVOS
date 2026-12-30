@@ -1,0 +1,569 @@
+From 38aa58186b659fb8fce568f03978ed5e13072b4d Mon Sep 17 00:00:00 2001
+From: Nuvio Release Automation <actions@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 18:10:38 +0200
+Subject: [PATCH 13/21] Split details and stream preview builders for Swift
+ type checking
+
+---
+ .../Sources/UI/Details/DetailsScreen.swift    | 484 +++++++++---------
+ 1 file changed, 256 insertions(+), 228 deletions(-)
+
+diff --git a/tvosApp/NuvioTV/Sources/UI/Details/DetailsScreen.swift b/tvosApp/NuvioTV/Sources/UI/Details/DetailsScreen.swift
+index a38a8304..9c842e59 100644
+--- a/tvosApp/NuvioTV/Sources/UI/Details/DetailsScreen.swift
++++ b/tvosApp/NuvioTV/Sources/UI/Details/DetailsScreen.swift
+@@ -6411,267 +6411,284 @@ struct TvDetailsContent: View {
+                     )
+                 }
+             )
+-            let episodeGuide = episodePresentation.guide
+-            let episodes = episodeGuide.episodes
+-            let continueItem = episodePresentation.continueItem
+-            let playTarget = episodePresentation.playTarget
+-            let detailsPosterURL = detailsShowPoster ? posterURLString(for: meta) : nil
++            let content = detailsLayout(meta: meta, episodePresentation: episodePresentation)
++            let focused = detailsOpeningFocus(content, episodePresentation: episodePresentation, meta: meta)
++            let trailers = detailsTrailerLifecycle(focused, meta: meta)
++            let picker = detailsPickerLifecycle(trailers, meta: meta, playTarget: episodePresentation.playTarget)
++            detailsTrackingLifecycle(picker, playTarget: episodePresentation.playTarget)
++        } else {
++            EmptyView()
++        }
++    }
+ 
+-            let isTVApp = TVAppHome.isActive(homeLayout)
++    private func detailsLayout(meta: NuvioMeta, episodePresentation: TvDetailsEpisodePresentation) -> some View {
++        let episodeGuide = episodePresentation.guide
++        let episodes = episodeGuide.episodes
++        let continueItem = episodePresentation.continueItem
++        let playTarget = episodePresentation.playTarget
++        let detailsPosterURL = detailsShowPoster ? posterURLString(for: meta) : nil
+ 
+-            GeometryReader { proxy in
+-                let showsDetailsPoster = detailsPosterURL != nil && proxy.size.width >= 1280
+-                ZStack(alignment: .topLeading) {
+-                    backdropView(for: meta)
++        let isTVApp = TVAppHome.isActive(homeLayout)
+ 
+-                    TvDetailsScrolledBackdropDimmer(isScrolledDown: isScrolledDown)
++        return GeometryReader { proxy in
++            let showsDetailsPoster = detailsPosterURL != nil && proxy.size.width >= 1280
++            ZStack(alignment: .topLeading) {
++                backdropView(for: meta)
+ 
+-                    ScrollViewReader { scrollProxy in
+-                        ScrollView(.vertical, showsIndicators: false) {
+-                            GeometryReader { geometry in
+-                                Color.clear
+-                                    .preference(
+-                                        key: TvDetailsScrollOffsetKey.self,
+-                                        value: geometry.frame(in: .named("tv-details-scroll")).minY
+-                                    )
+-                            }
+-                            .frame(height: 0)
+-                            .id(TvDetailsScrollID.topSection)
++                TvDetailsScrolledBackdropDimmer(isScrolledDown: isScrolledDown)
++
++                ScrollViewReader { scrollProxy in
++                    ScrollView(.vertical, showsIndicators: false) {
++                        GeometryReader { geometry in
++                            Color.clear
++                                .preference(
++                                    key: TvDetailsScrollOffsetKey.self,
++                                    value: geometry.frame(in: .named("tv-details-scroll")).minY
++                                )
++                        }
++                        .frame(height: 0)
++                        .id(TvDetailsScrollID.topSection)
++
++                        VStack(alignment: .leading, spacing: 0) {
++                            HStack(alignment: .bottom, spacing: 56) {
++                                VStack(alignment: .leading, spacing: isTVApp ? 24 : 32) {
++                                    Spacer(minLength: 0)
+ 
+-                            VStack(alignment: .leading, spacing: 0) {
+-                                HStack(alignment: .bottom, spacing: 56) {
+-                                    VStack(alignment: .leading, spacing: isTVApp ? 24 : 32) {
+-                                        Spacer(minLength: 0)
++                                    TvDetailsLogo(
++                                        meta: meta,
++                                        width: isTVApp ? 420 : 560,
++                                        height: isTVApp ? 100 : 162,
++                                        isTVApp: isTVApp
++                                    )
+ 
+-                                        TvDetailsLogo(
++                                    if showsActionsBelowInfo {
++                                        TvDetailsSummary(
+                                             meta: meta,
+-                                            width: isTVApp ? 420 : 560,
+-                                            height: isTVApp ? 100 : 162,
++                                            creators: DetailsCreditLine.creators(in: uiState.people),
++                                            simkl: uiState.simklRatings,
++                                            isBackgroundTrailerPlaying: isTrailerPlaying && isTrailerRenderReady,
++                                            isSynopsisFocused: false,
+                                             isTVApp: isTVApp
+                                         )
+ 
+-                                        if showsActionsBelowInfo {
+-                                            TvDetailsSummary(
+-                                                meta: meta,
+-                                                creators: DetailsCreditLine.creators(in: uiState.people),
+-                                                simkl: uiState.simklRatings,
+-                                                isBackgroundTrailerPlaying: isTrailerPlaying && isTrailerRenderReady,
+-                                                isSynopsisFocused: false,
+-                                                isTVApp: isTVApp
+-                                            )
++                                        actionRowView(meta: meta, playTarget: playTarget, episodes: episodes)
++                                            .padding(.top, isTVApp ? 10 : 0)
++                                    } else {
++                                        actionRowView(meta: meta, playTarget: playTarget, episodes: episodes)
+ 
+-                                            actionRowView(meta: meta, playTarget: playTarget, episodes: episodes)
+-                                                .padding(.top, isTVApp ? 10 : 0)
+-                                        } else {
+-                                            actionRowView(meta: meta, playTarget: playTarget, episodes: episodes)
+-
+-                                            TvDetailsSummary(
+-                                                meta: meta,
+-                                                creators: DetailsCreditLine.creators(in: uiState.people),
+-                                                simkl: uiState.simklRatings,
+-                                                isBackgroundTrailerPlaying: isTrailerPlaying && isTrailerRenderReady,
+-                                                isSynopsisFocused: false,
+-                                                isTVApp: isTVApp
+-                                            )
+-                                        }
++                                        TvDetailsSummary(
++                                            meta: meta,
++                                            creators: DetailsCreditLine.creators(in: uiState.people),
++                                            simkl: uiState.simklRatings,
++                                            isBackgroundTrailerPlaying: isTrailerPlaying && isTrailerRenderReady,
++                                            isSynopsisFocused: false,
++                                            isTVApp: isTVApp
++                                        )
+                                     }
+-                                    .frame(
+-                                        maxWidth: showsDetailsPoster ? 1_060 : .infinity,
+-                                        alignment: .leading
+-                                    )
++                                }
++                                .frame(
++                                    maxWidth: showsDetailsPoster ? 1_060 : .infinity,
++                                    alignment: .leading
++                                )
+ 
+-                                    Spacer(minLength: 0)
++                                Spacer(minLength: 0)
+ 
+-                                    if showsDetailsPoster, let detailsPosterURL {
+-                                        TvDetailsPoster(urlString: detailsPosterURL, title: meta.name)
+-                                            .offset(y: -3)
+-                                    }
++                                if showsDetailsPoster, let detailsPosterURL {
++                                    TvDetailsPoster(urlString: detailsPosterURL, title: meta.name)
++                                        .offset(y: -3)
+                                 }
+-                                .padding(.trailing, isTVApp ? 0 : -90)
+-                                .padding(.bottom, isTVApp ? 58 : 52)
+-                                .frame(maxWidth: .infinity, alignment: .leading)
+-                                .frame(height: max(proxy.size.height, 800), alignment: .bottomLeading)
+-
+-                            let productionCompanies = uiState.companies.filter { $0.kind == .production && $0.tmdbId != nil }
+-                            let networks = uiState.companies.filter { $0.kind == .network && $0.tmdbId != nil }
+-
+-                            let lowerSections = activeLowerSections
+-                            let builtSections = (initialFocusEpisode != nil || initialFocusTarget != nil) ? lowerSections.count : builtLowerSectionCount
+-                            if builtSections > 0 {
+-                                ForEach(Array(lowerSections.prefix(builtSections)), id: \.self) { lowerSection in
+-                                    Group {
+-                                        switch lowerSection {
+-                                        case .configured(let section):
+-                                            renderDetailsSection(
+-                                                section,
+-                                                meta: meta,
+-                                                episodes: episodes,
+-                                                episodeGuide: episodeGuide,
+-                                                episodePresentation: episodePresentation,
+-                                                continueItem: continueItem,
+-                                                networks: networks,
+-                                                productionCompanies: productionCompanies,
+-                                                scrollProxy: scrollProxy
+-                                            )
+-                                        case .parentalGuide:
+-                                            if hasParentalGuide {
+-                                                TvDetailsParentalGuideSection(
+-                                                    warnings: uiState.parentalGuide,
+-                                                    maxRowWidth: max(proxy.size.width - (TVAppHome.isActive(homeLayout) ? 0 : 112), 1180),
+-                                                    entryLocked: focusedDetailsSection != .parentalGuide,
+-                                                    externalFocus: $parentalGuideFocus,
+-                                                    onBack: handleDetailsBack,
+-                                                    onFocus: {
+-                                                        guard focusRestoreAttemptTarget == nil else { return }
+-                                                        cancelPendingFocusHandoff()
+-                                                        if focusedDetailsSection != .parentalGuide {
+-                                                            focusedDetailsSection = .parentalGuide
+-                                                        }
++                            }
++                            .padding(.trailing, isTVApp ? 0 : -90)
++                            .padding(.bottom, isTVApp ? 58 : 52)
++                            .frame(maxWidth: .infinity, alignment: .leading)
++                            .frame(height: max(proxy.size.height, 800), alignment: .bottomLeading)
++
++                        let productionCompanies = uiState.companies.filter { $0.kind == .production && $0.tmdbId != nil }
++                        let networks = uiState.companies.filter { $0.kind == .network && $0.tmdbId != nil }
++
++                        let lowerSections = activeLowerSections
++                        let builtSections = (initialFocusEpisode != nil || initialFocusTarget != nil) ? lowerSections.count : builtLowerSectionCount
++                        if builtSections > 0 {
++                            ForEach(Array(lowerSections.prefix(builtSections)), id: \.self) { lowerSection in
++                                Group {
++                                    switch lowerSection {
++                                    case .configured(let section):
++                                        renderDetailsSection(
++                                            section,
++                                            meta: meta,
++                                            episodes: episodes,
++                                            episodeGuide: episodeGuide,
++                                            episodePresentation: episodePresentation,
++                                            continueItem: continueItem,
++                                            networks: networks,
++                                            productionCompanies: productionCompanies,
++                                            scrollProxy: scrollProxy
++                                        )
++                                    case .parentalGuide:
++                                        if hasParentalGuide {
++                                            TvDetailsParentalGuideSection(
++                                                warnings: uiState.parentalGuide,
++                                                maxRowWidth: max(proxy.size.width - (TVAppHome.isActive(homeLayout) ? 0 : 112), 1180),
++                                                entryLocked: focusedDetailsSection != .parentalGuide,
++                                                externalFocus: $parentalGuideFocus,
++                                                onBack: handleDetailsBack,
++                                                onFocus: {
++                                                    guard focusRestoreAttemptTarget == nil else { return }
++                                                    cancelPendingFocusHandoff()
++                                                    if focusedDetailsSection != .parentalGuide {
++                                                        focusedDetailsSection = .parentalGuide
+                                                     }
+-                                                )
+-                                                .padding(.top, 34)
+-                                                .id(TvDetailsScrollID.parentalGuideSection)
+-                                                .disabled(
+-                                                    restoreEpisodeKey != nil
+-                                                        || !isDetailsFocusReachable(.parentalGuide)
+-                                                )
+-                                            }
++                                                }
++                                            )
++                                            .padding(.top, 34)
++                                            .id(TvDetailsScrollID.parentalGuideSection)
++                                            .disabled(
++                                                restoreEpisodeKey != nil
++                                                    || !isDetailsFocusReachable(.parentalGuide)
++                                            )
+                                         }
+                                     }
+-                                    .modifier(TVScrollTopReader(
+-                                        key: lowerSection.scrollTopKey,
+-                                        tops: detailsSectionTops,
+-                                        space: "tv-details-content"
+-                                    ))
+                                 }
+-                            }
+-                            }
+-                            .background {
+-                                TVScrollViewFinder(box: detailsSectionTops.scrollBox)
+-                                    .frame(width: 1, height: 1)
+-                                    .allowsHitTesting(false)
+-                                TVScrollLock(locked: true)
+-                                    .frame(width: 1, height: 1)
+-                                    .allowsHitTesting(false)
+-                            }
+-                            .task {
+-                                guard builtLowerSectionCount == 0, initialFocusEpisode == nil, initialFocusTarget == nil else { return }
+-                                TvDetailsFocusActivity.start()
+-                                // The section right below the actions is there from the start
+-                                // (built in the frame after Details' first): built only once
+-                                // focus had settled on Play, a press down before that found
+-                                // nothing below Play and was lost, and it took two.
+-                                buildLowerSections(upTo: 1)
+-                                await waitForActionFocusToSettle()
+-                                let count = activeLowerSections.count
+-                                for built in 2..<max(count, 2) {
+-                                    await waitForFocusToRest()
+-                                    guard !Task.isCancelled else { return }
+-                                    // Already built: focus moved into the section above.
+-                                    if builtLowerSectionCount < built { buildLowerSections(upTo: built) }
+-                                    try? await Task.sleep(nanoseconds: Self.lowerSectionStep)
+-                                }
+-                                await waitForFocusToRest()
+-                                guard !Task.isCancelled else { return }
+-                                buildLowerSections(upTo: .max)
+-                            }
+-                            .onChange(of: focusedDetailsSection) { _, section in
+-                                moveDetails(to: section)
+-                                buildSectionBelow(section)
+-                            }
+-                            .onChange(of: hasParentalGuide) { _, available in
+-                                if !available && focusedDetailsSection == .parentalGuide {
+-                                    focusedDetailsSection = .actions
+-                                    actionFocus = .play
+-                                }
+-                            }
+-                            // TV App starts at the safe-area edge like Home; other layouts keep Android TV's 56 pt inset.
+-                            .padding(.leading, TVAppHome.isActive(homeLayout) ? 0 : 56)
+-                            .padding(.bottom, 96)
+-                            .frame(
+-                                width: detailsWidth(
+-                                    proxy,
+-                                    hasEpisodes: !episodes.isEmpty,
+-                                    showsPoster: showsDetailsPoster
+-                                ),
+-                                alignment: .leading
+-                            )
+-                            .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .topLeading)
+-                            // Where the sections start in the content, for `moveDetails`.
+-                            .coordinateSpace(name: "tv-details-content")
+-                        }
+-                        .scrollClipDisabledIfAvailable()
+-                        .coordinateSpace(name: "tv-details-scroll")
+-                        .onChange(of: isScrolledDown) { _, _ in
+-                            updateTrailerParkingForScroll()
+-                        }
+-                        .onAppear {
+-                            if let initialFocusTarget {
+-                                beginFocusRestoration(initialFocusTarget, using: scrollProxy)
++                                .modifier(TVScrollTopReader(
++                                    key: lowerSection.scrollTopKey,
++                                    tops: detailsSectionTops,
++                                    space: "tv-details-content"
++                                ))
+                             }
+                         }
+-                        .onChange(of: uiState.moreLikeThis.map(\.id)) { _, _ in
+-                            restoreFocusWhenAvailable(using: scrollProxy)
+                         }
+-                        .onChange(of: uiState.collection?.items.map(\.id)) { _, _ in
+-                            restoreFocusWhenAvailable(using: scrollProxy)
++                        .background {
++                            TVScrollViewFinder(box: detailsSectionTops.scrollBox)
++                                .frame(width: 1, height: 1)
++                                .allowsHitTesting(false)
++                            TVScrollLock(locked: true)
++                                .frame(width: 1, height: 1)
++                                .allowsHitTesting(false)
+                         }
+-                        .onChange(of: uiState.people.map(\.id)) { _, _ in
+-                            restoreFocusWhenAvailable(using: scrollProxy)
+-                            reconcileRestoredCastFocus()
++                        .task {
++                            guard builtLowerSectionCount == 0, initialFocusEpisode == nil, initialFocusTarget == nil else { return }
++                            TvDetailsFocusActivity.start()
++                            // The section right below the actions is there from the start
++                            // (built in the frame after Details' first): built only once
++                            // focus had settled on Play, a press down before that found
++                            // nothing below Play and was lost, and it took two.
++                            buildLowerSections(upTo: 1)
++                            await waitForActionFocusToSettle()
++                            let count = activeLowerSections.count
++                            for built in 2..<max(count, 2) {
++                                await waitForFocusToRest()
++                                guard !Task.isCancelled else { return }
++                                // Already built: focus moved into the section above.
++                                if builtLowerSectionCount < built { buildLowerSections(upTo: built) }
++                                try? await Task.sleep(nanoseconds: Self.lowerSectionStep)
++                            }
++                            await waitForFocusToRest()
++                            guard !Task.isCancelled else { return }
++                            buildLowerSections(upTo: .max)
+                         }
+-                        .onChange(of: uiState.companies.map(\.id)) { _, _ in
+-                            restoreFocusWhenAvailable(using: scrollProxy)
++                        .onChange(of: focusedDetailsSection) { _, section in
++                            moveDetails(to: section)
++                            buildSectionBelow(section)
+                         }
+-                        .onChange(of: pendingDirectEpisodeScroll) { _, shouldScroll in
+-                            guard shouldScroll else { return }
+-                            pendingDirectEpisodeScroll = false
+-                            var transaction = Transaction(animation: nil)
+-                            transaction.disablesAnimations = true
+-                            withTransaction(transaction) {
+-                                scrollProxy.scrollTo(TvDetailsScrollID.episodesSection, anchor: .top)
++                        .onChange(of: hasParentalGuide) { _, available in
++                            if !available && focusedDetailsSection == .parentalGuide {
++                                focusedDetailsSection = .actions
++                                actionFocus = .play
+                             }
+                         }
++                        // TV App starts at the safe-area edge like Home; other layouts keep Android TV's 56 pt inset.
++                        .padding(.leading, TVAppHome.isActive(homeLayout) ? 0 : 56)
++                        .padding(.bottom, 96)
++                        .frame(
++                            width: detailsWidth(
++                                proxy,
++                                hasEpisodes: !episodes.isEmpty,
++                                showsPoster: showsDetailsPoster
++                            ),
++                            alignment: .leading
++                        )
++                        .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .topLeading)
++                        // Where the sections start in the content, for `moveDetails`.
++                        .coordinateSpace(name: "tv-details-content")
++                    }
++                    .scrollClipDisabledIfAvailable()
++                    .coordinateSpace(name: "tv-details-scroll")
++                    .onChange(of: isScrolledDown) { _, _ in
++                        updateTrailerParkingForScroll()
+                     }
+-                    .opacity(isContentRevealed ? 1 : 0)
+                     .onAppear {
+-                        guard !isContentRevealed else { return }
+-                        // Back to a card (from a person's or a title's page): the content is
+-                        // there at once, where it was. Faded in, only the backdrop showed for a
+-                        // moment before it.
+-                        guard initialFocusTarget == nil, initialFocusEpisode == nil else {
+-                            isContentRevealed = true
+-                            return
++                        if let initialFocusTarget {
++                            beginFocusRestoration(initialFocusTarget, using: scrollProxy)
+                         }
+-                        withAnimation(.easeOut(duration: 0.28)) { isContentRevealed = true }
+                     }
+-
+-                    if isFullscreenTrailerPresented, let fullscreenPlayer = trailerPlayer {
+-                        AVPlayerFullscreenOverlay(
+-                            player: fullscreenPlayer,
+-                            title: meta.name,
+-                            year: meta.year,
+-                            isLive: false,
+-                            isReady: isTrailerRenderReady,
+-                            captions: trailerCaptions,
+-                            onTrailerReady: {
+-                                isTrailerRenderReady = true
+-                            },
+-                            onDismiss: dismissFullscreenTrailer
+-                        )
+-                        .transition(.opacity)
+-                        .zIndex(100)
++                    .onChange(of: uiState.moreLikeThis.map(\.id)) { _, _ in
++                        restoreFocusWhenAvailable(using: scrollProxy)
++                    }
++                    .onChange(of: uiState.collection?.items.map(\.id)) { _, _ in
++                        restoreFocusWhenAvailable(using: scrollProxy)
++                    }
++                    .onChange(of: uiState.people.map(\.id)) { _, _ in
++                        restoreFocusWhenAvailable(using: scrollProxy)
++                        reconcileRestoredCastFocus()
++                    }
++                    .onChange(of: uiState.companies.map(\.id)) { _, _ in
++                        restoreFocusWhenAvailable(using: scrollProxy)
++                    }
++                    .onChange(of: pendingDirectEpisodeScroll) { _, shouldScroll in
++                        guard shouldScroll else { return }
++                        pendingDirectEpisodeScroll = false
++                        var transaction = Transaction(animation: nil)
++                        transaction.disablesAnimations = true
++                        withTransaction(transaction) {
++                            scrollProxy.scrollTo(TvDetailsScrollID.episodesSection, anchor: .top)
++                        }
+                     }
+                 }
+-                .onPreferenceChange(TvDetailsScrollOffsetKey.self) { minY in
+-                    let newOffset = max(0, -minY)
+-                    let wasScrolled = scrollOffset > 30
+-                    let isScrolled = newOffset > 30
+-                    if wasScrolled != isScrolled {
+-                        scrollOffset = newOffset
++                .opacity(isContentRevealed ? 1 : 0)
++                .onAppear {
++                    guard !isContentRevealed else { return }
++                    // Back to a card (from a person's or a title's page): the content is
++                    // there at once, where it was. Faded in, only the backdrop showed for a
++                    // moment before it.
++                    guard initialFocusTarget == nil, initialFocusEpisode == nil else {
++                        isContentRevealed = true
++                        return
+                     }
++                    withAnimation(.easeOut(duration: 0.28)) { isContentRevealed = true }
++                }
++
++                if isFullscreenTrailerPresented, let fullscreenPlayer = trailerPlayer {
++                    AVPlayerFullscreenOverlay(
++                        player: fullscreenPlayer,
++                        title: meta.name,
++                        year: meta.year,
++                        isLive: false,
++                        isReady: isTrailerRenderReady,
++                        captions: trailerCaptions,
++                        onTrailerReady: {
++                            isTrailerRenderReady = true
++                        },
++                        onDismiss: dismissFullscreenTrailer
++                    )
++                    .transition(.opacity)
++                    .zIndex(100)
+                 }
+             }
++            .onPreferenceChange(TvDetailsScrollOffsetKey.self) { minY in
++                let newOffset = max(0, -minY)
++                let wasScrolled = scrollOffset > 30
++                let isScrolled = newOffset > 30
++                if wasScrolled != isScrolled {
++                    scrollOffset = newOffset
++                }
++            }
++        }
++    }
++
++    private func detailsOpeningFocus<Content: View>(
++        _ content: Content, episodePresentation: TvDetailsEpisodePresentation, meta: NuvioMeta
++    ) -> some View {
++        content
+             .background(Color.black.ignoresSafeArea())
+             .onExitCommand(perform: handleDetailsBack)
+             #if os(tvOS)
+@@ -6740,6 +6757,10 @@ struct TvDetailsContent: View {
+             .onChange(of: actionFocus) { _, focus in
+                 settleOpeningPlayFocus(focus)
+             }
++    }
++
++    private func detailsTrailerLifecycle<Content: View>(_ content: Content, meta: NuvioMeta) -> some View {
++        content
+             .onDisappear {
+                 openingPlayFocusPending = false
+                 clearRestoredCastFocusHandoff()
+@@ -6828,6 +6849,12 @@ struct TvDetailsContent: View {
+                 }
+                 stopBackgroundTrailer(manual: false)
+             }
++    }
++
++    private func detailsPickerLifecycle<Content: View>(
++        _ content: Content, meta: NuvioMeta, playTarget: TvDetailsPlayTarget
++    ) -> some View {
++        content
+             // Opening the stream picker disables this content, and on the way
+             // back tvOS re-places focus geometrically — which is how leaving an
+             // episode's picker landed you on the season pills. Capture the
+@@ -6884,6 +6911,10 @@ struct TvDetailsContent: View {
+                 showingMenu: $showingMALMenu,
+                 showingScore: $showingMALScore
+             ).concat(kitsuMenus(meta)).concat(ratingMenus(meta)))
++    }
++
++    private func detailsTrackingLifecycle<Content: View>(_ content: Content, playTarget: TvDetailsPlayTarget) -> some View {
++        content
+             .onReceive(NotificationCenter.default.publisher(for: TraktSettingsStore.libraryChangedNotification).receive(on: RunLoop.main)) { _ in
+                 progressRevision &+= 1
+             }
+@@ -6923,9 +6954,6 @@ struct TvDetailsContent: View {
+                 }
+             }
+             #endif
+-        } else {
+-            EmptyView()
+-        }
+     }
+ 
+     private func detailsSection(for target: DetailsFocusTarget) -> TvDetailsFocusSection {
