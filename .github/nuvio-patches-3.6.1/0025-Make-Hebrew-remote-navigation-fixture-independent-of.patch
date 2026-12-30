@@ -1,0 +1,25 @@
+From 2ce52898a73e7a2f4f54260b449d268a655ed0e0 Mon Sep 17 00:00:00 2001
+From: Nuvio Release Automation <actions@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 16:04:04 +0200
+Subject: [PATCH] Make Hebrew remote navigation fixture independent of seasonal
+ system alerts
+
+---
+ tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift b/tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift
+index 85b8b0c7..f1a2d6d5 100644
+--- a/tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift
++++ b/tvosApp/NuvioTVUITests/HebrewNavigationUITests.swift
+@@ -170,6 +170,10 @@ final class HebrewNavigationUITests: XCTestCase {
+             "-nuvio.tv.settings.appearance.language", "he",
+             "-nuvio.tv.settings.layout.homeLayout", "Modern",
+             "-nuvio.tv.settings.layout.searchStyle", searchStyle,
++            // Keep the test independent of the calendar: tvOS presents a native
++            // icon-change acknowledgment outside the app during December.
++            // The branding suite separately tests the real seasonal policy.
++            "-nuvio.tv.device.seasonalEffects", "NO",
+             "-releaseUpdatesEnabled", "NO",
+             "-announcementsEnabled", "NO"
+         ]
